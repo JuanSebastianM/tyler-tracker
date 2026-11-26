@@ -8,11 +8,16 @@
 //    08:00 the day before and at 08:00 on the day; reminders with a due_time also at that time.
 //    Nothing for items already done (same rules as src/data/derived.js getDueItems).
 //
+// Owner's rule (2026-11-26):
+//  - Month-birthdays and birthdays (lib/anniversary.ts, the app's rule): 08:00 on the day,
+//    "Tyler cumple 3 meses hoy"; after the first birthday only the yearly ones.
+//
 // Timing: the scheduler calls `tick` every 5 minutes. A notification whose time falls in
 // (now - TOLERANCE_MS, now + LEAD_MS] is sent; the send ledger (push_sends, keyed by `id`) makes
 // overlapping or repeated ticks send it once. Anything older than TOLERANCE_MS (the scheduler or the
 // function was down) is skipped instead of arriving late.
 import { addDays, clockMinutes, diffDays, localDate, zonedToUtcMs } from './dates.ts';
+import { anniversaryOn, type AnniversaryUnit } from './anniversary.ts';
 
 /** A tick may send this early (cron fires on the minute; the request reaches us a moment later). */
 export const LEAD_MS = 30_000;
@@ -22,6 +27,13 @@ export const TOLERANCE_MS = 20 * 60_000;
 export const SECOND_MEAL_MIN = 30;
 /** Wall-clock time of the day-before and same-day due alerts. */
 export const DUE_ALERT_TIME = '08:00';
+/** Wall-clock time of the month-birthday / birthday notification. */
+export const BIRTHDAY_ALERT_TIME = '08:00';
+
+/** Subscription preference a notification needs. */
+export type Pref = 'meals' | 'due' | 'birthdays';
+/** push_sends.kind per preference (migration 0008 adds 'birthday'). */
+export const LEDGER_KIND: Record<Pref, string> = { meals: 'meals', due: 'due', birthdays: 'birthday' };
 
 export type DueKind = 'vaccination' | 'deworming' | 'vet_follow_up' | 'reminder';
 
@@ -42,13 +54,14 @@ const DUE_TABLE: Record<DueKind, string> = {
 export type TextSpec =
   | { type: 'meal_first' | 'meal_second'; n: number; time: string }
   | { type: 'due_before' | 'due_today' | 'due_time'; kind: DueKind; title: string; time: string | null }
+  | { type: 'birthday'; unit: AnniversaryUnit; count: number }
   | { type: 'test' };
 
 export interface Candidate {
-  /** Deterministic ledger id: meal:<date>:<slot>:first|second, due:<table>:<row id>:<due date>:before|day|time */
+  /** Deterministic ledger id: meal:<date>:<slot>:first|second, due:<table>:<row id>:<due date>:before|day|time, bday:<date> */
   id: string;
   /** Which subscription preference it needs. */
-  pref: 'meals' | 'due';
+  pref: Pref;
   /** Scheduled instant (epoch ms). */
   at: number;
   /** App route opened by a tap. */
@@ -167,6 +180,29 @@ export function dueCandidates(items: DueItem[], tz: string): Candidate[] {
   return out;
 }
 
+/**
+ * Month-birthday / birthday notifications on `dates`: 08:00 local on the anniversary itself. The id
+ * is the date (one anniversary a day at most), so it goes out once whatever the ticks do.
+ */
+export function birthdayCandidates(birthDate: string | null | undefined, dates: string[], tz: string): Candidate[] {
+  if (!birthDate) return [];
+  const out: Candidate[] = [];
+  for (const date of dates) {
+    const a = anniversaryOn(birthDate, date);
+    if (!a) continue;
+    out.push({
+      id: `bday:${date}`,
+      pref: 'birthdays',
+      at: zonedToUtcMs(date, BIRTHDAY_ALERT_TIME, tz),
+      path: '/today',
+      tag: `bday-${date}`,
+      ttl: 8 * 3600,
+      text: { type: 'birthday', unit: a.unit, count: a.count },
+    });
+  }
+  return out;
+}
+
 /** In the send window now: (now - TOLERANCE_MS, now + LEAD_MS]. */
 export const inWindow = (at: number, now: number): boolean => at > now - TOLERANCE_MS && at <= now + LEAD_MS;
 
@@ -178,6 +214,8 @@ export interface TickData {
   dewormings: any[];
   vetVisits: any[];
   reminders: any[];
+  /** pet_profile.birth_date ('YYYY-MM-DD'); null or missing: no birthday notifications. */
+  birthDate?: string | null;
 }
 
 /** Local dates whose notifications can fall in the window at `now` (yesterday covers 23:50 + 30 min). */
@@ -194,7 +232,8 @@ export function planTick(now: number, data: TickData): Candidate[] {
   const today = dates[1];
   // Only items due yesterday..tomorrow can have an alert in the window.
   const items = openDueItems(data).filter((i) => Math.abs(diffDays(today, i.dueOn)) <= 2);
-  return [...meals, ...dueCandidates(items, tz)].filter((c) => inWindow(c.at, now)).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  const birthdays = birthdayCandidates(data.birthDate, dates, tz);
+  return [...meals, ...dueCandidates(items, tz), ...birthdays].filter((c) => inWindow(c.at, now)).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }
 
 /** Start of the oldest local day whose feedings matter for `planTick` (UTC ISO). */

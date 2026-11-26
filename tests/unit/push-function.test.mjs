@@ -17,7 +17,10 @@ import {
   validKeys,
   verifyEs256,
 } from '../../supabase/functions/push/lib/webpush.ts';
-import { dueCandidates, inWindow, mealCandidates, openDueItems, planTick, LEAD_MS, TOLERANCE_MS } from '../../supabase/functions/push/lib/schedule.ts';
+import { birthdayCandidates, dueCandidates, inWindow, mealCandidates, openDueItems, planTick, LEAD_MS, TOLERANCE_MS } from '../../supabase/functions/push/lib/schedule.ts';
+import * as fnAnniversary from '../../supabase/functions/push/lib/anniversary.ts';
+import * as appAnniversary from '../../src/lib/anniversary.js';
+import { checkAnniversaryRule, eachDay } from './anniversary-vectors.mjs';
 import { notificationText, formatClock } from '../../supabase/functions/push/lib/text.ts';
 import { parseRequest } from '../../supabase/functions/push/lib/http.ts';
 import { zonedToUtcMs } from '../../supabase/functions/push/lib/dates.ts';
@@ -316,7 +319,11 @@ test('parseRequest: validates every action', () => {
   assert.equal(parseRequest({ action: 'subscribe', subscription: sub, meals: 'yes' }), null);
   assert.equal(parseRequest({ action: 'subscribe', subscription: sub, locale: 'fr' }).locale, 'es');
   assert.equal(parseRequest({ action: 'update_prefs', endpoint: 'x' }), null);
-  assert.deepEqual(parseRequest({ action: 'update_prefs', endpoint: 'x', meals: false }), { action: 'update_prefs', endpoint: 'x', meals: false, due: null, locale: null });
+  assert.deepEqual(parseRequest({ action: 'update_prefs', endpoint: 'x', meals: false }), { action: 'update_prefs', endpoint: 'x', meals: false, due: null, birthdays: null, locale: null });
+  assert.equal(parseRequest({ action: 'update_prefs', endpoint: 'x', birthdays: false }).birthdays, false);
+  assert.equal(parseRequest({ action: 'update_prefs', endpoint: 'x', birthdays: 'no' }), null);
+  assert.equal(parseRequest({ action: 'subscribe', subscription: sub, birthdays: 1 }), null);
+  assert.equal(parseRequest({ action: 'subscribe', subscription: sub }).birthdays, null);
   assert.equal(parseRequest({ action: 'nope' }), null);
   assert.equal(parseRequest({ action: 'test', endpoint: 'x'.repeat(2000) }), null);
 });
@@ -327,14 +334,19 @@ test('parseRequest: validates every action', () => {
 const SB = 'https://project.supabase.test';
 const USERS = { 'jwt-juan': 'u-juan', 'jwt-dani': 'u-dani', 'jwt-stranger': 'u-stranger' };
 
-function fakeBackend({ pushStatus = () => 201 } = {}) {
+/**
+ * @param {{ pushStatus?: (url: string) => number, legacy?: boolean, birthDate?: string }} [o]
+ *   legacy: the database before migration 0008 (no push_subscriptions.birthdays_enabled, the ledger's
+ *   kind check without 'birthday'), like PostgREST answers it.
+ */
+function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate } = {}) {
   const db = {
     push_config: [],
     push_subscriptions: [],
     push_sends: [],
     editors: [{ user_id: 'u-juan' }, { user_id: 'u-dani' }],
     settings: [{ id: 1, meal_slots: SLOTS, timezone: TZ }],
-    pet_profile: [{ id: 1, name: 'Tyler' }],
+    pet_profile: [{ id: 1, name: 'Tyler', ...(birthDate ? { birth_date: birthDate } : {}) }],
     feedings: [],
     vaccinations: [],
     dewormings: [],
@@ -381,6 +393,15 @@ function fakeBackend({ pushStatus = () => 201 } = {}) {
     if (['push_config', 'push_sends'].includes(table) && key !== 'secret-key') return json(401, { code: '42501' });
     const match = filtersOf(url.searchParams);
     const prefer = headers.get('Prefer') || '';
+    // Before 0008: the column is unknown (select: 42703, body: PGRST204) and the kind check is older.
+    if (legacy && table === 'push_subscriptions') {
+      if ((url.searchParams.get('select') || '').includes('birthdays_enabled')) return json(400, { code: '42703' });
+      if (init.body && 'birthdays_enabled' in JSON.parse(init.body)) return json(400, { code: 'PGRST204' });
+    }
+    if (table === 'push_sends' && method === 'POST') {
+      const kinds = legacy ? ['meals', 'due', 'test'] : ['meals', 'due', 'birthday', 'test'];
+      if (!kinds.includes(JSON.parse(init.body).kind)) return json(400, { code: '23514' });
+    }
     if (method === 'GET') {
       let rows = db[table].filter(match);
       if (table === 'editors' && key !== 'secret-key') rows = rows.filter((r) => r.user_id === USERS[(headers.get('Authorization') || '').replace('Bearer ', '')]);
@@ -390,6 +411,7 @@ function fakeBackend({ pushStatus = () => 201 } = {}) {
     if (method === 'POST') {
       const row = { created_at: new Date(clock.now).toISOString(), ...JSON.parse(init.body) };
       if (table === 'push_subscriptions' && !row.id) row.id = `s-${db.push_subscriptions.length + 1}-${Math.random().toString(36).slice(2, 6)}`;
+      if (table === 'push_subscriptions' && !legacy && row.birthdays_enabled === undefined) row.birthdays_enabled = true; // column default
       const clash = (UNIQUE[table] || ['id']).some((c) => row[c] != null && db[table].some((r) => r[c] === row[c]));
       if (clash) return prefer.includes('ignore-duplicates') ? json(201, []) : json(409, { code: '23505' });
       db[table].push(row);
@@ -452,13 +474,17 @@ test('handler: subscribe, prefs, unsubscribe; endpoint and keys validated; a pho
   assert.equal((await b.call({ action: 'subscribe', subscription: { ...sub, keys: { ...sub.keys, auth: 'AAAA' } } }, { jwt: 'jwt-juan' })).status, 400);
   const r = await b.call({ action: 'subscribe', subscription: sub, locale: 'en' }, { jwt: 'jwt-juan' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.subscription, { endpoint: sub.endpoint, locale: 'en', meals: true, due: true });
+  assert.deepEqual(r.body.subscription, { endpoint: sub.endpoint, locale: 'en', meals: true, due: true, birthdays: true });
   assert.equal(b.db.push_subscriptions[0].user_id, 'u-juan');
   // Same endpoint again (revalidation): one row.
   await b.call({ action: 'subscribe', subscription: sub, locale: 'es' }, { jwt: 'jwt-juan' });
   assert.equal(b.db.push_subscriptions.length, 1);
   const p = await b.call({ action: 'update_prefs', endpoint: sub.endpoint, meals: false }, { jwt: 'jwt-juan' });
-  assert.deepEqual(p.body.subscription, { endpoint: sub.endpoint, locale: 'es', meals: false, due: true });
+  assert.deepEqual(p.body.subscription, { endpoint: sub.endpoint, locale: 'es', meals: false, due: true, birthdays: true });
+  const pb = await b.call({ action: 'update_prefs', endpoint: sub.endpoint, birthdays: false }, { jwt: 'jwt-juan' });
+  assert.deepEqual(pb.body.subscription, { endpoint: sub.endpoint, locale: 'es', meals: false, due: true, birthdays: false });
+  assert.equal(b.db.push_subscriptions[0].birthdays_enabled, false);
+  await b.call({ action: 'update_prefs', endpoint: sub.endpoint, birthdays: true }, { jwt: 'jwt-juan' });
   assert.equal((await b.call({ action: 'config', endpoint: sub.endpoint }, { jwt: 'jwt-juan' })).body.subscription.meals, false);
   // Another editor cannot see or change Juan's row...
   assert.equal((await b.call({ action: 'config', endpoint: sub.endpoint }, { jwt: 'jwt-dani' })).body.subscription, null);
@@ -561,4 +587,105 @@ test('handler: a stale notification is skipped; a gone subscription is deleted m
   const r = await b.call({ action: 'tick' }, { secret });
   assert.equal(r.body.gone, 1);
   assert.equal(b.db.push_subscriptions.length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Month-birthdays and birthdays
+// ---------------------------------------------------------------------------
+test('anniversary rule: the function mirror passes the shared vectors and agrees with the app day by day', () => {
+  checkAnniversaryRule(fnAnniversary);
+  for (const birth of ['2026-09-25', '2026-01-31', '2028-02-29', '2026-08-30', '2026-12-31']) {
+    for (const day of eachDay(birth, 3 * 366)) {
+      assert.deepEqual(fnAnniversary.anniversaryOn(birth, day), appAnniversary.anniversaryOn(birth, day), `${birth} ${day}`);
+    }
+  }
+});
+
+test('birthdays: 08:00 local on the day, id bday:<date>, opens Hoy; after year one only yearly ones', () => {
+  const c = birthdayCandidates('2026-09-25', ['2026-11-24', '2026-11-25'], TZ);
+  assert.equal(c.length, 1);
+  assert.deepEqual({ ...c[0], at: new Date(c[0].at).toISOString() }, {
+    id: 'bday:2026-11-25',
+    pref: 'birthdays',
+    at: '2026-11-25T13:00:00.000Z', // 08:00 in Bogota
+    path: '/today',
+    tag: 'bday-2026-11-25',
+    ttl: 8 * 3600,
+    text: { type: 'birthday', unit: 'month', count: 2 },
+  });
+  assert.deepEqual(birthdayCandidates('2026-09-25', ['2027-09-25'], TZ)[0].text, { type: 'birthday', unit: 'year', count: 1 });
+  assert.equal(birthdayCandidates('2026-09-25', ['2027-10-25', '2027-11-25', '2028-08-25'], TZ).length, 0);
+  assert.equal(birthdayCandidates(null, ['2026-11-25'], TZ).length, 0);
+  // A whole year of days after the first birthday: exactly one, the second birthday.
+  const year2 = [...eachDay('2027-09-26', 366)];
+  assert.deepEqual(birthdayCandidates('2026-09-25', year2, TZ).map((x) => x.id), ['bday:2028-09-25']);
+});
+
+test('birthdays: planTick sends it in the 08:00 window only (lead and tolerance as the other alerts)', () => {
+  const data = { timezone: TZ, mealSlots: [], feedings: [], vaccinations: [], dewormings: [], vetVisits: [], reminders: [], birthDate: '2026-09-25' };
+  const ids = (iso) => planTick(Date.parse(iso), data).map((c) => c.id);
+  assert.deepEqual(ids('2026-11-25T12:55:00Z'), []); // 07:55
+  assert.deepEqual(ids('2026-11-25T12:59:40Z'), ['bday:2026-11-25']); // within the 30 s lead
+  assert.deepEqual(ids('2026-11-25T13:00:01Z'), ['bday:2026-11-25']);
+  assert.deepEqual(ids('2026-11-25T13:15:00Z'), ['bday:2026-11-25']); // a missed tick catches up
+  assert.deepEqual(ids('2026-11-25T13:21:00Z'), []); // stale: skipped, never hours late
+  // The day boundary is Bogota's: 2026-11-26 03:00 UTC is still the 25th there, but past 08:00.
+  assert.deepEqual(ids('2026-11-26T03:00:00Z'), []);
+  assert.deepEqual(planTick(Date.parse('2026-11-25T13:00:01Z'), { ...data, birthDate: null }), []);
+});
+
+test('birthdays: notification text in both languages, singular and plural', () => {
+  const txt = (unit, count, locale) => notificationText({ type: 'birthday', unit, count }, locale, 'Tyler');
+  assert.equal(txt('month', 1, 'es').title, 'Tyler cumple 1 mes hoy');
+  assert.equal(txt('month', 3, 'es').title, 'Tyler cumple 3 meses hoy');
+  assert.equal(txt('year', 1, 'es').title, 'Tyler cumple 1 año hoy');
+  assert.equal(txt('year', 2, 'es').title, 'Tyler cumple 2 años hoy');
+  assert.equal(txt('month', 1, 'en').title, 'Tyler turns 1 month today');
+  assert.equal(txt('month', 3, 'en').title, 'Tyler turns 3 months today');
+  assert.equal(txt('year', 1, 'en').title, 'Tyler turns 1 year today');
+  assert.equal(txt('year', 2, 'en').title, 'Tyler turns 2 years today');
+  assert.equal(txt('month', 3, 'es').body, '¡Feliz cumplemés! Abre la app para celebrarlo.');
+  assert.equal(txt('year', 1, 'en').body, 'Happy birthday! Open the app to celebrate.');
+  assert.equal(notificationText({ type: 'birthday', unit: 'month', count: 2 }, 'es', 'Nala').title, 'Nala cumple 2 meses hoy');
+});
+
+test('handler: the birthday goes out once at 08:00, only to phones with the switch on', async () => {
+  const b = fakeBackend({ birthDate: '2026-09-25' });
+  const juan = await browserSubscription('https://web.push.apple.com/juan');
+  const dani = await browserSubscription('https://fcm.googleapis.com/fcm/send/dani');
+  await b.call({ action: 'subscribe', subscription: juan, locale: 'es' }, { jwt: 'jwt-juan' });
+  await b.call({ action: 'subscribe', subscription: dani, locale: 'en' }, { jwt: 'jwt-dani' });
+  await b.call({ action: 'update_prefs', endpoint: dani.endpoint, birthdays: false }, { jwt: 'jwt-dani' });
+  b.db.settings[0].meal_slots = [];
+  await b.call({ action: 'config' }, { jwt: 'jwt-juan' });
+  const secret = b.db.push_config[0].scheduler_secret;
+
+  b.clock.now = Date.parse('2026-11-25T13:00:01Z');
+  const [t1, t2] = await Promise.all([b.call({ action: 'tick' }, { secret }), b.call({ action: 'tick' }, { secret })]);
+  assert.equal(t1.body.sent + t2.body.sent, 1);
+  assert.deepEqual(b.pushes.map((p) => p.url), [juan.endpoint]);
+  assert.deepEqual(b.db.push_sends.map((r) => [r.id, r.kind, r.sent]), [['bday:2026-11-25', 'birthday', 1]]);
+  b.clock.now += 5 * 60_000;
+  assert.equal((await b.call({ action: 'tick' }, { secret })).body.sent, 0);
+  assert.equal(b.pushes.length, 1);
+});
+
+test('handler: before migration 0008 nothing breaks (no column = on, older ledger kind)', async () => {
+  const b = fakeBackend({ legacy: true, birthDate: '2026-09-25' });
+  const sub = await browserSubscription('https://web.push.apple.com/juan');
+  const r = await b.call({ action: 'subscribe', subscription: sub, locale: 'es' }, { jwt: 'jwt-juan' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.subscription.birthdays, true);
+  assert.equal((await b.call({ action: 'config', endpoint: sub.endpoint }, { jwt: 'jwt-juan' })).body.subscription.birthdays, true);
+  // The other switches still save; the birthdays one cannot be stored yet, so it is refused.
+  assert.equal((await b.call({ action: 'update_prefs', endpoint: sub.endpoint, meals: false }, { jwt: 'jwt-juan' })).body.subscription.meals, false);
+  assert.equal((await b.call({ action: 'update_prefs', endpoint: sub.endpoint, birthdays: false }, { jwt: 'jwt-juan' })).status, 500);
+  assert.equal((await b.call({ action: 'update_prefs', endpoint: sub.endpoint, birthdays: true }, { jwt: 'jwt-juan' })).body.subscription.birthdays, true);
+  const secret = b.db.push_config[0].scheduler_secret;
+  b.clock.now = Date.parse('2026-11-25T13:00:01Z');
+  const t = await b.call({ action: 'tick' }, { secret });
+  assert.equal(t.status, 200);
+  assert.equal(t.body.sent, 1);
+  assert.deepEqual(b.db.push_sends.map((x) => [x.id, x.kind]), [['bday:2026-11-25', 'due']]);
+  assert.equal((await b.call({ action: 'tick' }, { secret })).body.sent, 0);
 });

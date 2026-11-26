@@ -11,7 +11,8 @@ for anyone to paste.
 | `index.ts` | `Deno.serve(createHandler(...))`, nothing else |
 | `lib/handler.ts` | Request handling: auth, actions, the tick, sending, ledger, config bootstrap |
 | `lib/webpush.ts` | VAPID JWT (ES256), aes128gcm encryption, push request, endpoint allowlist, response classes |
-| `lib/schedule.ts` | What is due now: meal and due-date candidates, ids, send window |
+| `lib/schedule.ts` | What is due now: meal, due-date and birthday candidates, ids, send window |
+| `lib/anniversary.ts` | Month-birthday / birthday rule, a mirror of `src/lib/anniversary.js` (same test vectors) |
 | `lib/text.ts` | Notification text (es/en) |
 | `lib/http.ts`, `lib/rest.ts`, `lib/dates.ts` | Copies/adaptations of the `chat` helpers (each function is bundled on its own) |
 
@@ -42,6 +43,12 @@ the RFC test vectors.
   re-subscribe (the app does it by itself at the next launch while permission is granted).
 - `push_sends` (service role only): the send ledger, primary key = notification id. Kept 35 days.
 
+Migration `0008_birthdays.sql` (proposed) adds `push_subscriptions.birthdays_enabled` (default true)
+and the ledger kind `birthday`. The function works before it is applied: it reads the
+subscriptions without the column (42703 → treated as on), writes without it (PGRST204), claims
+birthday sends with kind `due` if the check refuses `birthday` (23514), and refuses only
+`update_prefs` turning birthdays off (500, the app rolls the switch back).
+
 ## Actions
 
 `POST /functions/v1/push`, JSON `{ action, ... }`. Editors send `Authorization: Bearer <session JWT>`
@@ -49,10 +56,10 @@ and `apikey: <publishable key>` (client: `src/lib/push.js`).
 
 | Action | Body | Answer |
 |---|---|---|
-| `config` | `{ endpoint? }` | `{ public_key, subscription: { endpoint, locale, meals, due } \| null }` (this editor's row for that endpoint) |
-| `subscribe` | `{ subscription: PushSubscription.toJSON(), locale, meals?, due?, old_endpoint? }` | `{ subscription }`. Endpoint must be a known push service over https (`*.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`) and the keys well-formed, else `400`. `old_endpoint` (the browser replaced its subscription) is deleted. |
+| `config` | `{ endpoint? }` | `{ public_key, subscription: { endpoint, locale, meals, due, birthdays } \| null }` (this editor's row for that endpoint) |
+| `subscribe` | `{ subscription: PushSubscription.toJSON(), locale, meals?, due?, birthdays?, old_endpoint? }` | `{ subscription }`. Endpoint must be a known push service over https (`*.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`) and the keys well-formed, else `400`. `old_endpoint` (the browser replaced its subscription) is deleted. |
 | `unsubscribe` | `{ endpoint }` | `{ ok: true }` |
-| `update_prefs` | `{ endpoint, meals?, due?, locale? }` | `{ subscription }`, `404 not_found` if this editor has no such row |
+| `update_prefs` | `{ endpoint, meals?, due?, birthdays?, locale? }` | `{ subscription }`, `404 not_found` if this editor has no such row |
 | `test` | `{ endpoint }` | `{ sent: true }`; `429 too_many` (one per 15 s), `410 gone` (row deleted), `502 push_failed` |
 | `tick` | `{}` + header `x-push-secret` | `{ subscriptions, candidates, claimed, duplicates, sent, failed, gone }`; `401` without the right secret |
 
@@ -71,10 +78,13 @@ Logs carry counts, subscription row ids and HTTP statuses only: never endpoints,
   (same "done" rules as `getDueItems` in `src/data/derived.js`): 08:00 the day before and 08:00 on the
   day; reminders with `due_time` also at that time (a reminder timed at or before 08:00 gets no 08:00
   same-day alert). Opens the matching Health screen.
+- **Month-birthdays and birthdays**: on each anniversary of `pet_profile.birth_date` (every month
+  until 11 months, then yearly; `lib/anniversary.ts`), 08:00 on the day: "Tyler cumple 3 meses hoy" /
+  "Tyler turns 3 months today", "… 1 año / 2 años". Opens `#/today`. Phones with `birthdays_enabled`.
 - Only subscriptions whose owner is still in `editors`, filtered by each row's prefs, in each row's
   language, with the pet's name from `pet_profile`.
 
-Ids: `meal:<date>:<slot>:first|second`, `due:<table>:<row id>:<due date>:before|day|time`,
+Ids: `meal:<date>:<slot>:first|second`, `due:<table>:<row id>:<due date>:before|day|time`, `bday:<date>`,
 `test:<subscription id>:<15 s window>`.
 
 ## Sign-out

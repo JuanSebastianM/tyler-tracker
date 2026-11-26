@@ -17,7 +17,7 @@ import {
   VAPID_TTL_S,
   type PushOutcome,
 } from './webpush.ts';
-import { feedingsSince, planTick, type Candidate, type TextSpec } from './schedule.ts';
+import { feedingsSince, planTick, LEDGER_KIND, type Candidate, type TextSpec } from './schedule.ts';
 import { notificationText } from './text.ts';
 
 /** Header the scheduler sends with `tick` (value read from push_config at call time). */
@@ -55,14 +55,47 @@ export interface SubRow {
   locale: Locale;
   meals_enabled: boolean;
   due_enabled: boolean;
+  /** Migration 0008. Missing (column not there yet) counts as enabled. */
+  birthdays_enabled?: boolean;
   failure_count: number;
 }
 
-const SUB_COLUMNS = 'id,user_id,endpoint,p256dh,auth,locale,meals_enabled,due_enabled,failure_count';
+const BASE_SUB_COLUMNS = 'id,user_id,endpoint,p256dh,auth,locale,meals_enabled,due_enabled,failure_count';
+const SUB_COLUMNS = `${BASE_SUB_COLUMNS},birthdays_enabled`;
+
+/** Month-birthday alerts are on unless the row says otherwise (no column yet = on). */
+const birthdaysOn = (r: SubRow) => r.birthdays_enabled !== false;
 
 /** What the app may see of a subscription row (never the keys). */
 export const publicSub = (r: SubRow | null | undefined) =>
-  r ? { endpoint: r.endpoint, locale: r.locale, meals: r.meals_enabled, due: r.due_enabled } : null;
+  r ? { endpoint: r.endpoint, locale: r.locale, meals: r.meals_enabled, due: r.due_enabled, birthdays: birthdaysOn(r) } : null;
+
+/**
+ * The function may run a moment before migration 0008 adds push_subscriptions.birthdays_enabled:
+ * PostgREST then answers 42703 (unknown column in a select) or PGRST204 (unknown column in a body).
+ */
+const isMissingColumn = (e: unknown) => e instanceof RestError && (e.code === '42703' || e.code === 'PGRST204');
+
+/** Select subscription rows, falling back to the columns of 0007 when 0008 is not applied yet. */
+async function selectSubs(svc: Rest, query: string): Promise<SubRow[]> {
+  try {
+    return await svc.select<SubRow>('push_subscriptions', `select=${SUB_COLUMNS}${query ? `&${query}` : ''}`);
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    return svc.select<SubRow>('push_subscriptions', `select=${BASE_SUB_COLUMNS}${query ? `&${query}` : ''}`);
+  }
+}
+
+/** Run a write with `fields`; without birthdays_enabled when the column does not exist yet. */
+async function withBirthdaysColumn<T>(fields: Record<string, unknown>, write: (f: Record<string, unknown>) => Promise<T>): Promise<T> {
+  try {
+    return await write(fields);
+  } catch (e) {
+    if (!isMissingColumn(e) || !('birthdays_enabled' in fields)) throw e;
+    const { birthdays_enabled: _ignored, ...rest } = fields;
+    return write(rest);
+  }
+}
 
 export interface TickResult {
   subscriptions: number;
@@ -141,16 +174,29 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
     return { outcome, status };
   }
 
+  /** Claim a notification id in the ledger: the inserted rows (empty when another tick has it). */
+  async function claim(svc: Rest, c: Candidate): Promise<unknown[]> {
+    const row = { id: c.id, kind: LEDGER_KIND[c.pref], scheduled_for: new Date(c.at).toISOString() };
+    try {
+      return await svc.insertIgnore('push_sends', row, 'id');
+    } catch (e) {
+      // Before migration 0008 the kind check does not know 'birthday': same id, older kind.
+      if (!(e instanceof RestError && e.code === '23514') || c.pref !== 'birthdays') throw e;
+      return svc.insertIgnore('push_sends', { ...row, kind: 'due' }, 'id');
+    }
+  }
+
   const payloadFor = (spec: TextSpec, locale: Locale, petName: string, path: string, tag: string) => ({
     ...notificationText(spec, locale, petName),
     path,
     tag,
   });
 
-  async function petNameOf(svc: Rest): Promise<string> {
-    const rows = await svc.select<{ name: string }>('pet_profile', 'select=name&id=eq.1');
-    return rows[0]?.name || 'Tyler';
+  async function petOf(svc: Rest): Promise<{ name: string; birthDate: string | null }> {
+    const rows = await svc.select<{ name: string; birth_date: string | null }>('pet_profile', 'select=name,birth_date&id=eq.1');
+    return { name: rows[0]?.name || 'Tyler', birthDate: rows[0]?.birth_date || null };
   }
+  const petNameOf = async (svc: Rest) => (await petOf(svc)).name;
 
   /** The scheduler's call: work out what is due now and send it, each notification once. */
   async function runTick(svc: Rest, cfg: PushConfig): Promise<TickResult> {
@@ -158,7 +204,7 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
     const result: TickResult = { subscriptions: 0, candidates: 0, claimed: 0, duplicates: 0, sent: 0, failed: 0, gone: 0 };
     const cutoff = new Date(t - LEDGER_KEEP_DAYS * 86_400_000).toISOString();
     const [subs, editors] = await Promise.all([
-      svc.select<SubRow>('push_subscriptions', `select=${SUB_COLUMNS}`),
+      selectSubs(svc, ''),
       svc.select<{ user_id: string }>('editors', 'select=user_id'),
       svc.remove('push_sends', `created_at=lt.${enc(cutoff)}`).catch(() => {}),
     ]);
@@ -170,8 +216,8 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
 
     const settingsRows = await svc.select<{ meal_slots: any; timezone: string }>('settings', 'select=meal_slots,timezone&id=eq.1');
     const tz = settingsRows[0]?.timezone || 'America/Bogota';
-    const [petName, feedings, vaccinations, dewormings, vetVisits, reminders] = await Promise.all([
-      petNameOf(svc),
+    const [pet, feedings, vaccinations, dewormings, vetVisits, reminders] = await Promise.all([
+      petOf(svc),
       svc.select('feedings', `select=fed_at,meal_slot&meal_slot=not.is.null&fed_at=gte.${enc(feedingsSince(t, tz))}`),
       svc.select('vaccinations', 'select=id,vaccine,given_on,next_due_on'),
       svc.select('dewormings', 'select=id,product,kind,given_on,next_due_on'),
@@ -179,14 +225,15 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
       svc.select('reminders', 'select=id,title,due_on,due_time,done_at&done_at=is.null'),
     ]);
     const mealSlots = Array.isArray(settingsRows[0]?.meal_slots) ? settingsRows[0].meal_slots : [];
-    const plan: Candidate[] = planTick(t, { timezone: tz, mealSlots, feedings, vaccinations, dewormings, vetVisits, reminders });
+    const petName = pet.name;
+    const plan: Candidate[] = planTick(t, { timezone: tz, mealSlots, feedings, vaccinations, dewormings, vetVisits, reminders, birthDate: pet.birthDate });
     result.candidates = plan.length;
 
     for (const c of plan) {
-      const targets = active.filter((s) => (c.pref === 'meals' ? s.meals_enabled : s.due_enabled));
+      const targets = active.filter((s) => (c.pref === 'meals' ? s.meals_enabled : c.pref === 'due' ? s.due_enabled : birthdaysOn(s)));
       if (!targets.length) continue;
       // Claim the notification id first: of two overlapping ticks, only one gets the row.
-      const claimed = await svc.insertIgnore('push_sends', { id: c.id, kind: c.pref, scheduled_for: new Date(c.at).toISOString() }, 'id');
+      const claimed = await claim(svc, c);
       if (!claimed.length) {
         result.duplicates++;
         continue;
@@ -266,7 +313,7 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
   };
 
   async function ownRow(svc: Rest, userId: string, endpoint: string): Promise<SubRow | null> {
-    const rows = await svc.select<SubRow>('push_subscriptions', `select=${SUB_COLUMNS}&endpoint=eq.${enc(endpoint)}&user_id=eq.${enc(userId)}&limit=1`);
+    const rows = await selectSubs(svc, `endpoint=eq.${enc(endpoint)}&user_id=eq.${enc(userId)}&limit=1`);
     return rows[0] || null;
   }
 
@@ -288,15 +335,17 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
         const fields: Record<string, unknown> = { p256dh: s.p256dh, auth: s.auth, locale: p.locale, failure_count: 0, last_status: null, last_failure_at: null };
         if (p.meals !== null) fields.meals_enabled = p.meals;
         if (p.due !== null) fields.due_enabled = p.due;
+        if (p.birthdays !== null) fields.birthdays_enabled = p.birthdays;
         const save = async (): Promise<SubRow> => {
           const existing = await svc.select<{ id: string; user_id: string }>('push_subscriptions', `select=id,user_id&endpoint=eq.${enc(s.endpoint)}&limit=1`);
           if (existing[0]?.user_id === userId) {
-            const rows = await svc.patch<SubRow>('push_subscriptions', `id=eq.${enc(existing[0].id)}`, fields);
+            const rows = await withBirthdaysColumn(fields, (f) => svc.patch<SubRow>('push_subscriptions', `id=eq.${enc(existing[0].id)}`, f));
             return rows[0];
           }
           // The same phone was set up by the other editor before: it now belongs to this person.
           if (existing[0]) await svc.remove('push_subscriptions', `id=eq.${enc(existing[0].id)}`);
-          return svc.insert<SubRow>('push_subscriptions', { user_id: userId, endpoint: s.endpoint, meals_enabled: true, due_enabled: true, ...fields });
+          // birthdays_enabled is left to its column default (true) unless the app sent it.
+          return withBirthdaysColumn({ user_id: userId, endpoint: s.endpoint, meals_enabled: true, due_enabled: true, ...fields }, (f) => svc.insert<SubRow>('push_subscriptions', f));
         };
         let row: SubRow;
         try {
@@ -317,8 +366,20 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
         const patch: Record<string, unknown> = {};
         if (p.meals !== null) patch.meals_enabled = p.meals;
         if (p.due !== null) patch.due_enabled = p.due;
+        if (p.birthdays !== null) patch.birthdays_enabled = p.birthdays;
         if (p.locale) patch.locale = p.locale;
-        const rows = await svc.patch<SubRow>('push_subscriptions', `endpoint=eq.${enc(p.endpoint)}&user_id=eq.${enc(userId)}`, patch);
+        const query = `endpoint=eq.${enc(p.endpoint)}&user_id=eq.${enc(userId)}`;
+        let rows: SubRow[];
+        try {
+          rows = await svc.patch<SubRow>('push_subscriptions', query, patch);
+        } catch (e) {
+          // Before migration 0008 the birthdays switch cannot be stored: refuse it (the app rolls
+          // the switch back) instead of pretending; any other change goes through.
+          if (!isMissingColumn(e) || !('birthdays_enabled' in patch)) throw e;
+          if (p.birthdays === false) return errorResponse('server_error', cors, { reason: 'not_ready' });
+          const { birthdays_enabled: _ignored, ...rest } = patch;
+          rows = Object.keys(rest).length ? await svc.patch<SubRow>('push_subscriptions', query, rest) : await selectSubs(svc, query);
+        }
         if (!rows.length) return errorResponse('not_found', cors);
         return jsonResponse({ subscription: publicSub(rows[0]) }, 200, cors);
       }

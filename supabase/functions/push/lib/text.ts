@@ -56,6 +56,19 @@ export function notificationText(spec: TextSpec, locale: Locale, petName: string
       const body = es ? `${kind} de ${name}${at}.` : `${name}'s ${kind.toLowerCase()}${at}.`;
       return { title: `${when}: ${what}`, body };
     }
+    case 'birthday': {
+      const n = spec.count;
+      const what = spec.unit === 'year' ? (es ? (n === 1 ? 'año' : 'años') : n === 1 ? 'year' : 'years') : es ? (n === 1 ? 'mes' : 'meses') : n === 1 ? 'month' : 'months';
+      const body =
+        spec.unit === 'year'
+          ? es
+            ? '¡Feliz cumpleaños! Abre la app para celebrarlo.'
+            : 'Happy birthday! Open the app to celebrate.'
+          : es
+            ? '¡Feliz cumplemés! Abre la app para celebrarlo.'
+            : 'Happy month-birthday! Open the app to celebrate.';
+      return es ? { title: `${name} cumple ${n} ${what} hoy`, body } : { title: `${name} turns ${n} ${what} today`, body };
+    }
     case 'test':
       return es
         ? { title: `Prueba: avisos de ${name}`, body: `Así te avisaremos de las comidas y los vencimientos de ${name}.` }

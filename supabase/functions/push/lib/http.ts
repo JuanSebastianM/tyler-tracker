@@ -106,9 +106,9 @@ export interface SubscriptionInput {
 
 export type ParsedRequest =
   | { action: 'config'; endpoint: string | null }
-  | { action: 'subscribe'; subscription: SubscriptionInput; locale: Locale; meals: boolean | null; due: boolean | null; oldEndpoint: string | null }
+  | { action: 'subscribe'; subscription: SubscriptionInput; locale: Locale; meals: boolean | null; due: boolean | null; birthdays: boolean | null; oldEndpoint: string | null }
   | { action: 'unsubscribe'; endpoint: string }
-  | { action: 'update_prefs'; endpoint: string; meals: boolean | null; due: boolean | null; locale: Locale | null }
+  | { action: 'update_prefs'; endpoint: string; meals: boolean | null; due: boolean | null; birthdays: boolean | null; locale: Locale | null }
   | { action: 'test'; endpoint: string }
   | { action: 'tick' };
 
@@ -135,7 +135,8 @@ export function parseRequest(body: unknown): ParsedRequest | null {
       if (!endpoint || !p256dh || !auth) return null;
       const meals = optBool(b.meals);
       const due = optBool(b.due);
-      if (meals === undefined || due === undefined) return null;
+      const birthdays = optBool(b.birthdays);
+      if (meals === undefined || due === undefined || birthdays === undefined) return null;
       if (b.old_endpoint != null && !str(b.old_endpoint, MAX_ENDPOINT)) return null;
       return {
         action: 'subscribe',
@@ -143,6 +144,7 @@ export function parseRequest(body: unknown): ParsedRequest | null {
         locale: isLocale(b.locale) ? b.locale : 'es',
         meals,
         due,
+        birthdays,
         oldEndpoint: (b.old_endpoint as string) || null,
       };
     }
@@ -155,10 +157,11 @@ export function parseRequest(body: unknown): ParsedRequest | null {
       const endpoint = str(b.endpoint, MAX_ENDPOINT);
       const meals = optBool(b.meals);
       const due = optBool(b.due);
-      if (!endpoint || meals === undefined || due === undefined) return null;
+      const birthdays = optBool(b.birthdays);
+      if (!endpoint || meals === undefined || due === undefined || birthdays === undefined) return null;
       if (b.locale != null && !isLocale(b.locale)) return null;
-      if (meals === null && due === null && b.locale == null) return null;
-      return { action: 'update_prefs', endpoint, meals, due, locale: (b.locale as Locale) || null };
+      if (meals === null && due === null && birthdays === null && b.locale == null) return null;
+      return { action: 'update_prefs', endpoint, meals, due, birthdays, locale: (b.locale as Locale) || null };
     }
     default:
       return null;
