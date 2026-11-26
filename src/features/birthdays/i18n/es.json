@@ -1,0 +1,38 @@
+{
+  "label": {
+    "month": { "one": "{count} mes", "other": "{count} meses" },
+    "year": { "one": "{count} año", "other": "{count} años" }
+  },
+  "kind": {
+    "month": "Cumplemés",
+    "year": "Cumpleaños"
+  },
+  "celebrate": {
+    "month": { "one": "¡{name} cumple {count} mes!", "other": "¡{name} cumple {count} meses!" },
+    "year": { "one": "¡{name} cumple {count} año!", "other": "¡{name} cumple {count} años!" },
+    "monthPast": { "one": "¡{name} cumplió {count} mes el {date}!", "other": "¡{name} cumplió {count} meses el {date}!" },
+    "yearPast": { "one": "¡{name} cumplió {count} año el {date}!", "other": "¡{name} cumplió {count} años el {date}!" },
+    "wishMonth": "¡Feliz cumplemés!",
+    "wishYear": "¡Feliz cumpleaños!",
+    "close": "Cerrar celebración",
+    "tapToClose": "Toca en cualquier parte para cerrar"
+  },
+  "banner": {
+    "month": { "one": "¡Hoy {name} cumple {count} mes!", "other": "¡Hoy {name} cumple {count} meses!" },
+    "year": { "one": "¡Hoy {name} cumple {count} año!", "other": "¡Hoy {name} cumple {count} años!" },
+    "monthPast": { "one": "{name} cumplió {count} mes el {date}", "other": "{name} cumplió {count} meses el {date}" },
+    "yearPast": { "one": "{name} cumplió {count} año el {date}", "other": "{name} cumplió {count} años el {date}" }
+  },
+  "replay": "Ver celebración",
+  "replayNamed": "Ver celebración de {title}",
+  "memories": {
+    "add": "Añadir foto o nota",
+    "addNamed": "Añadir foto o nota a {title}",
+    "editNamed": "Editar la nota y las fotos de {title}",
+    "sheetHint": "Se guarda en Recuerdos junto a este cumplemés.",
+    "sheetHintYear": "Se guarda en Recuerdos junto a este cumpleaños.",
+    "note": "Nota",
+    "noteHint": "Cómo lo celebraron, qué hizo ese día…",
+    "needsSomething": "Escribe una nota o elige al menos una foto."
+  }
+}

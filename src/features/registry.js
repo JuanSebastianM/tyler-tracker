@@ -5,6 +5,7 @@ import { feature as health } from './health/index.js';
 import { feature as learn } from './learn/index.js';
 import { feature as profile } from './profile/index.js';
 import { feature as assistant } from './assistant/index.js';
+import { feature as birthdays } from './birthdays/index.js';
 
 /**
  * @typedef {object} Route
@@ -14,13 +15,13 @@ import { feature as assistant } from './assistant/index.js';
  * @property {string} [back]          path for the header back button (default: '/<feature id>' on sub-routes)
  *
  * @typedef {object} Feature
- * @property {string} id              'today' | 'log' | 'health' | 'learn' | 'profile'
+ * @property {string} id              'today' | 'log' | 'health' | 'learn' | 'profile' | 'assistant' | 'birthdays'
  * @property {{ icon: string, order: number }} [tab]
  * @property {Route[]} routes
  */
 
 /** @type {Feature[]} */
-export const features = [today, log, health, learn, profile, assistant];
+export const features = [today, log, health, learn, profile, assistant, birthdays];
 
 /** All routes, tagged with their feature id. */
 export const routes = features.flatMap((f) => f.routes.map((r) => ({ ...r, featureId: f.id })));

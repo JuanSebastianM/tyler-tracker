@@ -1,5 +1,5 @@
 // Today tab: age, today's meals with one-tap logging, quick potty/sleep/walk/play logging, last
-// times, what is due, this week's roadmap to-dos and the fact of the day.
+// times, what is due, this week's roadmap to-dos, the fact of the day and the birthday banner.
 import { html, useState } from '../../../vendor/preact.js';
 import { t, pick, formatClock, formatTime, formatDate, formatRelativeDay } from '../../lib/i18n.js';
 import { EditorOnly, useIsEditor } from '../../lib/auth.js';
@@ -16,6 +16,7 @@ import { KIND_ICON, minutesBetween } from '../log/log-logic.js';
 import { EntrySheet, formatMinutes } from '../log/entry-ui.js';
 import { useNow, nowIso } from '../log/use-now.js';
 import { mealSlotStatus, extraMeals, lastSeen, ongoing, todoProgress } from './today-logic.js';
+import { BirthdayBanner } from '../birthdays/banner.js';
 
 /** @typedef {import('../log/entry-ui.js').SheetTarget} SheetTarget */
 
@@ -320,6 +321,7 @@ export function TodayScreen() {
   const openSheet = (/** @type {SheetTarget} */ s) => setTarget(s);
 
   return html`<div class="today stack">
+    <${BirthdayBanner} today=${today} />
     <${AgeCard} today=${today} />
     <${MealsCard} tz=${tz} today=${today} now=${now} openSheet=${openSheet} />
     <${EditorOnly}><${QuickLog} now=${now} openSheet=${openSheet} /></${EditorOnly}>

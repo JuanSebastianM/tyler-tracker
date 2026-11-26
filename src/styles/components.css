@@ -1,3 +1,6 @@
+/* Birthdays (celebration overlay, Hoy banner): mounted by the shell, so linked with the kit. */
+@import url('../features/birthdays/birthdays.css');
+
 /* Shared UI kit styles (src/lib/ui). Feature CSS must not restyle these globally. */
 
 /* ---- Layout helpers ---- */

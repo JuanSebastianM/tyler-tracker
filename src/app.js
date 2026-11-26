@@ -1,4 +1,5 @@
-// App shell: header, route outlet, bottom tab bar, toasts, sign-in sheet, install hint.
+// App shell: header, route outlet, bottom tab bar, toasts, sign-in sheet, install hint, birthday
+// celebration.
 import { html, useEffect, useRef } from '../vendor/preact.js';
 import { t, useLocale } from './lib/i18n.js';
 import { useLocation, resolveRoute, navigate, goBack, href, parentPath } from './lib/router.js';
@@ -8,6 +9,7 @@ import { Icon, IconButton, Toaster, SignInSheet } from './lib/ui/index.js';
 import { InstallHint } from './lib/ui/install-hint.js';
 import { KitchenSink } from './lib/ui/kitchen-sink.js';
 import { SyncIndicator, SyncSheet } from './lib/ui/sync-status.js';
+import { Celebrations } from './features/birthdays/celebration.js';
 
 const DEFAULT_PATH = '/today';
 
@@ -101,5 +103,6 @@ export function App() {
     <${Toaster} />
     <${SignInSheet} />
     <${SyncSheet} />
+    <${Celebrations} />
   </div>`;
 }

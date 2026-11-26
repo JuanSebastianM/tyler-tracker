@@ -35,6 +35,9 @@
 //   refresh: 'ok' (default) | 'network' (the refresh request fails) | 'invalid' (refresh token rejected)
 //   jwtExpiredOnce: true -> the first REST/Storage write answers 401 "JWT expired" (the app refreshes
 //     the session and retries)
+//   celebrate: true -> the month-birthday celebration may play by itself (birthdays.spec.js). By
+//     default the device is seeded as having celebrated every anniversary already, so no test that
+//     happens to run on (or just after) an anniversary gets balloons over the screen it tests.
 // Every call records its Authorization token (`calls[i].token`).
 import { defaultFixtures, EDITOR_USER, FIXED_NOW, PRIVATE_TABLES } from './fixtures.js';
 import { CONTENT_FIXTURES } from './content-fixtures.js';
@@ -118,7 +121,7 @@ function applyOrder(rows, order) {
  * @param {import('playwright/test').Page} page
  * @param {{ mode?: 'signedOut' | 'asEditor', fixtures?: Record<string, any[]>, now?: string | null,
  *   failWrites?: boolean, password?: string, chat?: any, user?: { id: string, email: string },
- *   content?: 'real' | Record<string, any> }} [opts]
+ *   content?: 'real' | Record<string, any>, celebrate?: boolean }} [opts]
  */
 export async function mockSupabase(page, opts = {}) {
   const mode = opts.mode || 'signedOut';
@@ -131,6 +134,11 @@ export async function mockSupabase(page, opts = {}) {
   const calls = [];
 
   if (now) await page.clock.setFixedTime(new Date(now));
+  if (!opts.celebrate) {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('tt.birthdays.celebrated') == null) localStorage.setItem('tt.birthdays.celebrated', JSON.stringify({ date: '9999-12-31' }));
+    });
+  }
   await page.addInitScript(
     ([key, session]) => {
       if (session) localStorage.setItem(key, JSON.stringify(session));

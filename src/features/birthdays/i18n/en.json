@@ -1,0 +1,38 @@
+{
+  "label": {
+    "month": { "one": "{count} month", "other": "{count} months" },
+    "year": { "one": "{count} year", "other": "{count} years" }
+  },
+  "kind": {
+    "month": "Month-birthday",
+    "year": "Birthday"
+  },
+  "celebrate": {
+    "month": { "one": "{name} turns {count} month!", "other": "{name} turns {count} months!" },
+    "year": { "one": "{name} turns {count} year!", "other": "{name} turns {count} years!" },
+    "monthPast": { "one": "{name} turned {count} month on {date}!", "other": "{name} turned {count} months on {date}!" },
+    "yearPast": { "one": "{name} turned {count} year on {date}!", "other": "{name} turned {count} years on {date}!" },
+    "wishMonth": "Happy month-birthday!",
+    "wishYear": "Happy birthday!",
+    "close": "Close celebration",
+    "tapToClose": "Tap anywhere to close"
+  },
+  "banner": {
+    "month": { "one": "{name} turns {count} month today!", "other": "{name} turns {count} months today!" },
+    "year": { "one": "{name} turns {count} year today!", "other": "{name} turns {count} years today!" },
+    "monthPast": { "one": "{name} turned {count} month on {date}", "other": "{name} turned {count} months on {date}" },
+    "yearPast": { "one": "{name} turned {count} year on {date}", "other": "{name} turned {count} years on {date}" }
+  },
+  "replay": "Replay celebration",
+  "replayNamed": "Replay the {title} celebration",
+  "memories": {
+    "add": "Add a photo or note",
+    "addNamed": "Add a photo or note to {title}",
+    "editNamed": "Edit the note and photos of {title}",
+    "sheetHint": "Saved in Memories with this month-birthday.",
+    "sheetHintYear": "Saved in Memories with this birthday.",
+    "note": "Note",
+    "noteHint": "How you celebrated, what he did that day…",
+    "needsSomething": "Write a note or choose at least one photo."
+  }
+}

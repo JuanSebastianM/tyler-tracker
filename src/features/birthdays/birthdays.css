@@ -1,0 +1,121 @@
+/* Birthdays: the celebration overlay and the Hoy banner (Recuerdos entries are in profile.css).
+   Tokens only, so every theme and mode gets its own festive mix: the accent plus the semantic
+   red, blue, green (which no theme changes) and a purple mixed from them. The animation moves only
+   transform and opacity; nothing is left running once the overlay is gone. */
+
+.balloon-tone-0 { --balloon: var(--c-gold); }
+.balloon-tone-1 { --balloon: var(--c-red); }
+.balloon-tone-2 { --balloon: var(--c-blue); }
+.balloon-tone-3 { --balloon: var(--c-green); }
+.balloon-tone-4 { --balloon: var(--c-gold-strong); }
+.balloon-tone-5 { --balloon: var(--c-blue); --balloon: color-mix(in srgb, var(--c-red) 45%, var(--c-blue)); }
+
+/* ---- Overlay ---- */
+.celebration {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--sp-4) + env(safe-area-inset-top)) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  background: var(--c-backdrop);
+  background: var(--c-celebration-veil);
+  overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  opacity: 1; transition: opacity 0.25s ease;
+  animation: celebration-in 0.3s ease both;
+}
+.celebration.is-leaving { opacity: 0; pointer-events: none; }
+@keyframes celebration-in { from { opacity: 0; } }
+
+.celebration-sky { position: absolute; inset: 0; pointer-events: none; }
+
+.balloon {
+  position: absolute; left: var(--x); bottom: 0; width: var(--size);
+  transform: translate3d(0, calc(var(--size) * 2.3), 0);
+  animation: balloon-rise var(--dur) cubic-bezier(0.33, 0.12, 0.55, 1) var(--delay) both;
+  will-change: transform;
+}
+@keyframes balloon-rise {
+  from { transform: translate3d(0, calc(var(--size) * 2.3), 0); }
+  to { transform: translate3d(0, calc(-100vh - var(--size) * 0.4), 0); }
+}
+.balloon-sway {
+  display: block; transform-origin: 50% 10%;
+  animation: balloon-sway 1.7s ease-in-out var(--delay) 4 alternate both;
+}
+@keyframes balloon-sway {
+  from { transform: translate3d(calc(var(--sway) * -1), 0, 0) rotate(-5deg); }
+  to { transform: translate3d(var(--sway), 0, 0) rotate(5deg); }
+}
+.balloon-body {
+  position: relative; display: block; width: var(--size); height: calc(var(--size) * 1.18);
+  border-radius: 50% 50% 47% 47% / 56% 56% 44% 44%;
+  background: var(--balloon);
+  box-shadow: inset calc(var(--size) * -0.08) calc(var(--size) * -0.1) 0 var(--c-balloon-shade);
+  overflow: hidden;
+}
+.balloon-body::after {
+  content: ''; position: absolute; left: 18%; top: 12%; width: 22%; height: 26%; border-radius: 50%;
+  background: var(--c-balloon-sheen); transform: rotate(-24deg); z-index: 1;
+}
+.balloon-photo {
+  position: absolute; left: 13%; top: 14%; width: 74%; aspect-ratio: 1; height: auto;
+  border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--c-balloon-sheen);
+}
+.balloon-knot {
+  display: block; width: 12px; height: 9px; margin: -3px auto 0; background: var(--balloon);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.balloon-string { display: block; width: 12px; height: calc(var(--size) * 0.95); margin: 0 auto; overflow: visible; }
+.balloon-string path { fill: none; stroke: var(--c-ink-2); stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0.7; }
+
+.celebration-card {
+  position: relative; z-index: 1; width: 100%; max-width: 340px;
+  padding: var(--sp-5) var(--sp-5) var(--sp-4); text-align: center;
+  background: var(--c-surface); color: var(--c-ink); border-radius: var(--r-card);
+  border: var(--border-raised); box-shadow: var(--shadow-2);
+  animation: celebration-card-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes celebration-card-in { from { opacity: 0; transform: scale(0.9); } }
+.celebration-avatar {
+  display: block; width: 104px; height: 104px; margin: 0 auto var(--sp-3); border-radius: 50%; overflow: hidden;
+  box-shadow: 0 0 0 4px var(--c-gold), 0 0 0 8px var(--c-gold-soft);
+  background: var(--c-gold-soft);
+}
+.celebration-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.celebration-message { margin: 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.celebration-wish { margin: var(--sp-2) 0 0; color: var(--c-gold-ink); font-weight: 700; font-size: var(--fs-md); }
+.celebration-hint { margin: var(--sp-3) 0 0; color: var(--c-ink-2); font-size: var(--fs-sm); }
+.celebration-close { position: absolute; top: var(--sp-1); right: var(--sp-1); }
+.celebration-card:focus { outline: none; }
+
+/* Still card (prefers-reduced-motion): a few balloons around it, nothing moves. */
+.celebration-still, .celebration-still .celebration-card { animation: none; transition: none; }
+.celebration-still .balloon { animation: none; transform: none; bottom: auto; }
+.celebration-still .balloon-sway { animation: none; transform: none; }
+.celebration-still .balloon:nth-child(1) { left: 6%; top: 7%; transform: rotate(-8deg); }
+.celebration-still .balloon:nth-child(2) { left: auto; right: 6%; top: 5%; transform: rotate(7deg); }
+.celebration-still .balloon:nth-child(3) { left: 40%; top: 2%; }
+.celebration-still .balloon:nth-child(4) { left: 8%; top: auto; bottom: 4%; transform: rotate(6deg); }
+.celebration-still .balloon:nth-child(5) { left: auto; right: 8%; top: auto; bottom: 6%; transform: rotate(-6deg); }
+@media (prefers-reduced-motion: reduce) {
+  .celebration, .celebration-card, .balloon, .balloon-sway { animation: none !important; transition: none !important; }
+}
+
+/* ---- Hoy banner ---- */
+.birthday-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card);
+  background: var(--c-surface); color: var(--c-ink);
+  border: var(--border-raised); box-shadow: inset 0 0 0 2px var(--c-gold-soft), var(--shadow-1);
+}
+.birthday-banner-art { display: flex; align-items: flex-start; flex: none; padding-bottom: 10px; }
+.mini-balloon {
+  position: relative; display: block; width: 18px; height: 22px; border-radius: 50% 50% 47% 47% / 56% 56% 44% 44%;
+  background: var(--balloon); box-shadow: inset -2px -3px 0 var(--c-balloon-shade);
+}
+.mini-balloon::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 10px; background: var(--c-ink-2); opacity: 0.6; }
+.mini-balloon + .mini-balloon { margin-left: -5px; }
+.mini-balloon:nth-child(2) { transform: translateY(-6px) rotate(6deg); }
+.mini-balloon:nth-child(3) { transform: rotate(-6deg); }
+.birthday-banner-text { flex: 1 1 160px; min-width: 0; }
+.birthday-banner-title { margin: 0; font-weight: 750; font-size: var(--fs-md); line-height: 1.3; }
+.birthday-banner-wish { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--c-gold-ink); font-weight: 650; }
+.birthday-banner .btn { flex: none; margin-left: auto; }

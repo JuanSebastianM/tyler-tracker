@@ -91,6 +91,9 @@
   --c-progress-track: rgb(255 255 255 / 0.55); /* progress bar on an accent-soft card */
   --c-toast-action: var(--c-gold);        /* action text on the toast (--c-ink background) */
   --c-raised-edge: transparent;           /* edge of raised surfaces that already have a border */
+  --c-balloon-sheen: rgb(255 255 255 / 0.55); /* highlight on celebration balloons (neutral light) */
+  --c-balloon-shade: rgb(0 0 0 / 0.12);       /* inner shade of celebration balloons */
+  --c-celebration-veil: color-mix(in srgb, var(--c-bg) 62%, transparent); /* behind the celebration */
   --border-raised: none;                  /* raised surfaces: shadow in light, hairline in dark */
   --shadow-1: 0 1px 2px rgb(29 42 34 / 0.06), 0 2px 8px rgb(29 42 34 / 0.05);
   --shadow-2: 0 8px 28px rgb(29 42 34 / 0.18);
@@ -130,6 +133,8 @@
   --c-progress-track: rgb(0 0 0 / 0.3);
   --c-toast-action: #7a4c00;              /* the toast is light in dark mode */
   --c-raised-edge: var(--c-line);
+  --c-balloon-sheen: rgb(255 255 255 / 0.38);
+  --c-balloon-shade: rgb(0 0 0 / 0.28);
   --border-raised: 1px solid var(--c-line);
   --shadow-1: none;
   --shadow-2: 0 8px 28px rgb(0 0 0 / 0.5);

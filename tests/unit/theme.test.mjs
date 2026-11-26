@@ -204,7 +204,7 @@ test('theme-boot.js knows the same themes and modes as theme.js', () => {
 test('feature and kit CSS never query prefers-color-scheme or hard-code the accent', () => {
   const files = ['src/styles/base.css', 'src/styles/components.css', 'src/features/today/today.css',
     'src/features/log/log.css', 'src/features/health/health.css', 'src/features/learn/learn.css',
-    'src/features/profile/profile.css', 'src/features/assistant/assistant.css'];
+    'src/features/profile/profile.css', 'src/features/assistant/assistant.css', 'src/features/birthdays/birthdays.css'];
   for (const f of files) {
     const css = read(f);
     assert.doesNotMatch(css, /prefers-color-scheme/, `${f} uses a scheme media query; use a token`);
