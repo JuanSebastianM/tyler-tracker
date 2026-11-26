@@ -68,6 +68,7 @@ src/
     busy.js (work in flight that an update must not interrupt)
     push.js (+ push-logic.js) push notifications on this device; sw-push.js (service worker part)
     connectivity.js (online = browser + real request outcomes)  idb.js (outbox storage)
+    anniversary.js (month-birthday / birthday rule, mirrored by the push function)
     ui/                    UI kit (index.js re-exports everything); kitchen-sink.js = #/dev/ui;
                            photo-viewer.js + back-close.js (shared full-screen photo viewer)
   version.js               APP_VERSION, stamped at deploy ('dev' locally)
@@ -76,7 +77,7 @@ src/
                            derived.js (age, today, due items), photos.js, types.d.ts (row types)
   features/
     registry.js            Imports every feature and exposes routes + tabs
-    today/ log/ health/ learn/ profile/ assistant/
+    today/ log/ health/ learn/ profile/ assistant/ birthdays/ (no tab, no routes)
       index.js             export const feature = { id, routes, tab }
       i18n/es.json en.json Feature-local strings (merged at boot under the feature id namespace)
       *.js *.css           Components and styles for that feature only
@@ -130,7 +131,7 @@ Source of truth: `supabase/migrations/*.sql`. Summary:
   `milestones`, `photos`.
 - Own row only: `user_settings` (migration 0006: `user_id` pk, `theme`, `color_mode`); each signed-in
   user reads and writes only their own row. Store `userSettings` (private, keyed by `user_id`).
-- Own rows, editors only: `push_subscriptions` (migration 0007, proposed). Service role only:
+- Own rows, editors only: `push_subscriptions` (migration 0007; 0008 adds `birthdays_enabled`). Service role only:
   `push_config`, `push_sends`.
 - Editors only: `pet_private` (single row: microchip, vet contact, insurance), `vet_visit_private`
   (cost per visit), `editors` (a signed-in user can read only their own row; the app uses that to know
@@ -272,8 +273,9 @@ device logic in `src/lib/push.js`); the server is the Edge Function `push`
 
 - **What**: for each meal slot, at its time if no feeding with that `meal_slot` is logged that day,
   and 30 min later if still not; for vaccine/deworming `next_due_on`, vet `follow_up_on` and open
-  reminders, 08:00 the day before and 08:00 on the day, and timed reminders at their time. Each kind
-  can be switched off per phone. Text in the language stored with the subscription (kept in sync with
+  reminders, 08:00 the day before and 08:00 on the day, and timed reminders at their time; on a
+  month-birthday / birthday, 08:00 on the day (next section). Each kind can be switched off per
+  phone. Text in the language stored with the subscription (kept in sync with
   the app language), with the pet's name.
 - **Device** (`push.js`): iPhone needs the Home Screen app (iOS 16.4+); otherwise the screen explains
   how to install. The tap calls `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`
@@ -301,6 +303,43 @@ device logic in `src/lib/push.js`); the server is the Edge Function `push`
   5 minutes with the secret read from that table; `verify_jwt` stays on (the job sends the publishable
   key). A `push_sends` ledger keyed by notification id makes every alert go out once; alerts more than
   20 min late are skipped. Precision: on time for times on a 5-minute mark, up to 5 min late otherwise.
+
+### Month-birthdays and birthdays
+
+Feature id `birthdays` (`src/features/birthdays/`, no tab and no routes): the shell mounts the
+celebration, Hoy shows the banner, Recuerdos lists the anniversaries, the push function notifies.
+
+- **The rule** (`src/lib/anniversary.js`, pure, no dependencies): before the first birthday one
+  every month on the birth day-of-month (the month's last day if it has none), 1..11 months; from
+  the first birthday on only yearly ones (the 12-month one is "1 year"; Feb 29 → Feb 28 in
+  non-leap years). Keys `m1`..`m11`, `y1`, `y2`... From `pet_profile.birth_date` only (never the
+  default date); "today" from `settings.timezone`. `supabase/functions/push/lib/anniversary.ts` is a
+  mirror (each function is bundled on its own); both run the vectors in
+  `tests/unit/anniversary-vectors.mjs` and are compared day by day.
+- **Celebration** (`celebration.js`, mounted in `src/app.js`): the first time the app is open on
+  the day, or up to 3 days later (`BELATED_DAYS`, past tense) if this device has not celebrated the
+  latest anniversary. The date of the last one celebrated is kept in `tt.birthdays.celebrated`
+  (localStorage: survives updates, works offline, decided before render so later opens never
+  flash). Checked when the profile/timezone load, on `visibilitychange`/`pageshow` and every
+  minute. It never covers a `[role=dialog]` (sheets, viewer, sign-in) or a pending update
+  (`updateStore.ready`): it retries every 0.7 s until they close. Visitors get it too. Replays
+  (`playCelebration`) from the banner and Recuerdos, any day. ~6.5 s of CSS keyframes on
+  transform/opacity (12 balloons, 3 with the profile photo; app icon and plain balloons if it
+  fails), dismissed by a tap anywhere, the close button or Escape; focus moves to the card and
+  returns. `prefers-reduced-motion`: a still card with 5 balloons. Styles in
+  `src/features/birthdays/birthdays.css`, imported by `src/styles/components.css` (the overlay is
+  shell-wide); balloon colours are tokens (accent + semantic colours) and `--c-balloon-*`.
+- **Hoy**: `BirthdayBanner` on the day and in the belated window, with "Ver celebración".
+- **Recuerdos**: anniversaries are computed and listed at their date (`buildTimeline(..., anniversaries)`).
+  An editor's note/photos are a normal `milestones` row whose id is reserved for that anniversary
+  (`anniversaryMilestoneId`: `00000000-b1d4-4000-8000-<1|2><count>`), so it shows once, works
+  through the outbox like any write, and both phones adding one at once end up with one row (the
+  second insert's `23505` becomes an update). No schema change. Title stored in Spanish.
+- **Notification**: `bday:<date>` at 08:00, per-phone switch `push_subscriptions.birthdays_enabled`
+  (migration 0008, default true). Function and app treat a missing column as "on", so either can
+  deploy first.
+- **Tests**: `mockSupabase` seeds the device as having celebrated everything unless
+  `celebrate: true`, so no other test gets balloons on an anniversary.
 
 ## 6. Reading content
 

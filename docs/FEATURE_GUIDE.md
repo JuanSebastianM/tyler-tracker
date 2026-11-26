@@ -223,9 +223,11 @@ test('visitors see no add button', async ({ page }) => {
 });
 ```
 
-`openApp(page, path, { mode, fixtures, now, failWrites, locale, content, chat })`; `sb.db` is the
+`openApp(page, path, { mode, fixtures, now, failWrites, locale, content, chat, celebrate })`; `sb.db` is the
 in-memory database (fixtures in `tests/e2e/fixtures.js`, override per test), `sb.restCalls(table,
-method)` lists requests.
+method)` lists requests. The month-birthday celebration never plays by itself unless `celebrate: true`
+(the device is seeded as having celebrated everything), so a test whose `now` falls on an
+anniversary still sees its own screen.
 
 **Never depend on the real `/content` files.** Every `content/*.json` request is served from
 `tests/e2e/content-fixtures.js` (fake bilingual items for every file; the current stage at

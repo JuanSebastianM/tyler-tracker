@@ -61,6 +61,15 @@ meal reminder at the scheduled time if the meal is not logged, again 30 minutes 
 dates (vaccines, deworming, vet follow-ups, reminders) at 8:00 the day before and on the day.
 See `supabase/functions/push/README.md`.
 
+**Month-birthdays and birthdays.** Until his first birthday Tyler has a "cumplemés" every month on
+his birth day-of-month (the month's last day when it has no such day), then a birthday once a
+year. On the day the app opens with balloons floating up, some carrying his profile photo
+(once per phone; if the day was missed, it still plays up to 3 days later in the past tense), Hoy
+shows a small banner, Recuerdos lists every anniversary so far (with "Ver celebración" to replay it
+and, for editors, a note and photos), and phones with notifications on get "Tyler cumple 3 meses
+hoy" at 8:00 (a third switch in Ajustes → Notificaciones). With reduced motion the celebration is a
+still card. The rule lives in `src/lib/anniversary.js`, mirrored by the push function.
+
 `#/dev/ui` is a reference page for the UI kit and is not shown in the tab bar.
 
 ## Architecture at a glance
@@ -195,6 +204,7 @@ The source of truth is `supabase/migrations/*.sql`, applied in order:
 | `0005_ai_settings_location.sql` | `ai_settings.location` (where Tyler lives, for the assistant; the value lives only in the database) |
 | `0006_user_settings.sql` | `user_settings`: one row per signed-in user (`theme`, `color_mode`), readable and writable only by that user |
 | `0007_push.sql` | `push_subscriptions` (one row per phone that opted in, own row only), `push_config` and `push_sends` (service role only), `pg_cron` + `pg_net` and the 5-minute scheduler job |
+| `0008_birthdays.sql` | `push_subscriptions.birthdays_enabled` (the month-birthday switch, on by default) and the `birthday` kind in the `push_sends` ledger |
 
 Tables by purpose:
 
@@ -523,6 +533,9 @@ report. The work ran in phases:
    continuations, record notes as context), toast placement, offline logging, and push
    notifications. The orchestrator reviewed each branch, applied the database migration and
    merged them in order.
+8. **Month-birthdays and birthdays** (26 November 2026), one Claude Opus 5.5 agent: the shared
+   anniversary rule, the balloons, the Hoy banner, the automatic entries in Recuerdos and the
+   8:00 notification with its switch.
 
 The commit trailers (`Co-Authored-By`) in the git history show which model wrote each commit.
 
