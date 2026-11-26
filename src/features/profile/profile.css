@@ -87,6 +87,11 @@
   box-shadow: 0 0 0 3px var(--c-bg);
 }
 .profile .entry-dot-photo { background: var(--c-blue-soft); color: var(--c-blue); }
+.profile .entry-dot-anniversary { background: var(--c-gold); color: var(--c-on-gold); }
+.profile .entry-anniversary { box-shadow: inset 0 0 0 2px var(--c-gold-soft), var(--shadow-1); }
+.profile .entry-actions { margin-top: var(--sp-3); }
+.profile .anniversary-sheet-when p { margin: 0; }
+.profile .anniversary-sheet-when time { font-weight: 650; }
 .profile .entry-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-2); }
 .profile .entry-head > div { min-width: 0; }
 .profile .entry-head .icon-btn { margin: -8px -8px 0 0; }

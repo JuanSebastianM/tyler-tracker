@@ -1,7 +1,7 @@
 // Editor forms for memories: add/edit a milestone with several photos, add loose photos, edit or
 // delete one photo. Uploads go one by one with a visible status per photo and a retry on failure.
 import { html, useState, useRef, useEffect } from '../../../vendor/preact.js';
-import { t } from '../../lib/i18n.js';
+import { t, formatDate } from '../../lib/i18n.js';
 import { toast } from '../../lib/toast.js';
 import { Button, IconButton, Sheet, ConfirmDialog, TextInput, DateInput, TextArea, Icon, Spinner, OfflineNote } from '../../lib/ui/index.js';
 import { milestones, photos, useTimezone } from '../../data/stores.js';
@@ -10,12 +10,17 @@ import { uploadPhoto, deletePhoto, photoUrl } from '../../data/photos.js';
 import { isOnline } from '../../lib/connectivity.js';
 import { unusedSuggestions } from './logic.js';
 import { suggestions } from './format.js';
+import { anniversaryMilestoneId } from '../birthdays/logic.js';
+import { anniversaryLabel } from '../birthdays/format.js';
 
 /** @typedef {import('../../data/types').Milestone} Milestone */
 /** @typedef {import('../../data/types').Photo} Photo */
 /** @typedef {{ id: string, file: File, url: string, status: 'ready' | 'uploading' | 'done' | 'failed' }} PendingPhoto */
 
 let seq = 0;
+
+/** 'miércoles, 25…' → 'Miércoles, 25…'. @param {string} s */
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Selected files with object-URL previews, revoked on unmount. */
 function usePendingPhotos() {
@@ -134,16 +139,21 @@ function UploadStatus({ progress, failed }) {
 }
 
 /**
- * Add (milestone = null) or edit a milestone and its photos.
- * @param {{ milestone: Milestone | null, existingPhotos?: Photo[], onClose: () => void, initialTitle?: string }} props
+ * Add (milestone = null) or edit a milestone and its photos. With `anniversary`, the note and photos
+ * of a month-birthday / birthday: title and date come from the anniversary and the row gets its
+ * reserved id (birthdays/logic.js anniversaryMilestoneId), so it is listed once, linked to it.
+ * @param {{ milestone: Milestone | null, existingPhotos?: Photo[], onClose: () => void, initialTitle?: string,
+ *   anniversary?: import('../../lib/anniversary.js').Anniversary | null }} props
  */
-export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initialTitle = '' }) {
+export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initialTitle = '', anniversary = null }) {
   const tz = useTimezone();
   const all = milestones.useRows();
   const [savedId, setSavedId] = useState(milestone?.id || null);
   const [form, setForm] = useState(() => ({
-    title: milestone?.title || initialTitle,
-    happened_on: milestone?.happened_on || getToday(tz).date,
+    // Stored in Spanish (the app's default language: exports and the assistant read it); shown
+    // from the anniversary in the current language.
+    title: anniversary ? anniversaryLabel(anniversary, 'es') : milestone?.title || initialTitle,
+    happened_on: anniversary ? anniversary.date : milestone?.happened_on || getToday(tz).date,
     story: milestone?.story || '',
   }));
   const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
@@ -156,7 +166,7 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
   const pending = usePendingPhotos();
   /** @param {string} k */
   const set = (k) => (/** @type {string} */ v) => setForm((f) => ({ ...f, [k]: v }));
-  const picks = milestone ? [] : unusedSuggestions(suggestions(), all);
+  const picks = milestone || anniversary ? [] : unusedSuggestions(suggestions(), all);
 
   /** @param {Event} [e] */
   const save = async (e) => {
@@ -165,6 +175,9 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
     const errs = {};
     if (!form.title.trim()) errs.title = t('errors.required');
     if (!form.happened_on) errs.happened_on = t('errors.required');
+    if (anniversary && !form.story.trim() && !pending.get().some((i) => i.status !== 'done') && !existingPhotos.some((p) => !removeIds.includes(p.id))) {
+      errs.anniversary = t('birthdays.memories.needsSomething');
+    }
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -172,7 +185,7 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
     const values = { title: form.title.trim(), happened_on: form.happened_on, story: form.story.trim() || null };
     let id = savedId;
     if (!id) {
-      const res = await milestones.insert(values);
+      const res = await milestones.insert(anniversary ? { id: anniversaryMilestoneId(anniversary.key), ...values } : values);
       if (res.error) return setBusy(false);
       id = res.data.id;
       setSavedId(id);
@@ -221,7 +234,7 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
     open=${true}
     onClose=${() => !busy && onClose()}
     dismissible=${!busy}
-    title=${milestone ? t('profile.memories.editMilestone') : t('profile.memories.addMilestone')}
+    title=${anniversary ? anniversaryLabel(anniversary) : milestone ? t('profile.memories.editMilestone') : t('profile.memories.addMilestone')}
     data-testid="milestone-sheet"
     footer=${html`
       ${milestone ? html`<${Button} variant="ghost" icon="trash" class="btn-delete" disabled=${busy} onClick=${() => setConfirmDelete(true)}>${t('common.delete')}</${Button}>` : null}
@@ -239,9 +252,20 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
             </div>
           </div>`
         : null}
-      <${TextInput} label=${t('profile.memories.titleLabel')} value=${form.title} onValue=${set('title')} error=${errors.title} required autocomplete="off" />
-      <${DateInput} label=${t('profile.memories.date')} value=${form.happened_on} onValue=${set('happened_on')} error=${errors.happened_on} required />
-      <${TextArea} label=${t('profile.memories.story')} hint=${t('profile.memories.storyHint')} value=${form.story} onValue=${set('story')} rows=${3} />
+      ${anniversary
+        ? html`<div class="anniversary-sheet-when">
+            <p><time datetime=${anniversary.date}>${capitalize(formatDate(anniversary.date, 'long'))}</time></p>
+            <p class="field-hint">${t(anniversary.unit === 'year' ? 'birthdays.memories.sheetHintYear' : 'birthdays.memories.sheetHint')}</p>
+          </div>`
+        : html`<${TextInput} label=${t('profile.memories.titleLabel')} value=${form.title} onValue=${set('title')} error=${errors.title} required autocomplete="off" />
+            <${DateInput} label=${t('profile.memories.date')} value=${form.happened_on} onValue=${set('happened_on')} error=${errors.happened_on} required />`}
+      <${TextArea}
+        label=${anniversary ? t('birthdays.memories.note') : t('profile.memories.story')}
+        hint=${anniversary ? t('birthdays.memories.noteHint') : t('profile.memories.storyHint')}
+        value=${form.story}
+        onValue=${set('story')}
+        rows=${3}
+      />
       ${keptPhotos.length
         ? html`<div class="field">
             <span class="field-label">${t('profile.memories.currentPhotos')}</span>
@@ -256,6 +280,7 @@ export function MilestoneSheet({ milestone, existingPhotos = [], onClose, initia
           </div>`
         : null}
       <${PhotoPicker} pending=${pending} busy=${busy} label=${milestone ? t('profile.memories.addMorePhotos') : t('profile.memories.photos')} />
+      ${errors.anniversary ? html`<p class="form-error" role="alert" data-testid="anniversary-error"><${Icon} name="alert" size=${18} />${errors.anniversary}</p>` : null}
       <${UploadStatus} progress=${progress} failed=${failed} />
       <button type="submit" hidden></button>
     </form>

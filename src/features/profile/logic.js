@@ -2,6 +2,7 @@
 // export builders (CSV / JSON), phone links and version parsing. No DOM, no I/O: unit tested in
 // tests/unit/profile.test.mjs.
 import { diffDays, getAge, localDateOf } from '../../lib/dates.js';
+import { anniversaryMilestoneId } from '../birthdays/logic.js';
 
 // ---------------------------------------------------------------------------
 // Age
@@ -39,8 +40,10 @@ export function daysWithUs(homeDate, today) {
 /**
  * @typedef {import('../../data/types').Milestone} Milestone
  * @typedef {import('../../data/types').Photo} Photo
+ * @typedef {import('../../lib/anniversary.js').Anniversary} Anniversary
  * @typedef {{ kind: 'milestone', key: string, date: string, milestone: Milestone, photos: Photo[] }
- *   | { kind: 'photos', key: string, date: string, photos: Photo[] }} TimelineItem
+ *   | { kind: 'photos', key: string, date: string, photos: Photo[] }
+ *   | { kind: 'anniversary', key: string, date: string, anniversary: Anniversary, milestone: Milestone | null, photos: Photo[] }} TimelineItem
  * @typedef {{ month: string, items: TimelineItem[] }} TimelineMonth
  */
 
@@ -54,14 +57,17 @@ export function photoDate(p, tz) {
 const desc = (a, b) => ((a || '') < (b || '') ? 1 : (a || '') > (b || '') ? -1 : 0);
 
 /**
- * Milestones (with their photos) and loose photos grouped by day, newest first.
- * Photos whose milestone is unknown (deleted, not loaded) count as loose photos.
+ * Milestones (with their photos), anniversaries and loose photos grouped by day, newest first.
+ * Photos whose milestone is unknown (deleted, not loaded) count as loose photos. Each anniversary
+ * reached is listed once: with the milestone stored for it (reserved id, see
+ * birthdays/logic.js anniversaryMilestoneId) and its photos, or computed with nothing stored yet.
  * @param {Milestone[]} milestones
  * @param {Photo[]} photos
  * @param {string} tz
+ * @param {Anniversary[]} [anniversaries] reached so far (src/lib/anniversary.js anniversariesThrough)
  * @returns {TimelineItem[]}
  */
-export function buildTimeline(milestones, photos, tz) {
+export function buildTimeline(milestones, photos, tz, anniversaries = []) {
   const ids = new Set(milestones.map((m) => m.id));
   /** @type {Map<string, Photo[]>} */
   const byMilestone = new Map();
@@ -80,16 +86,29 @@ export function buildTimeline(milestones, photos, tz) {
       looseByDay.set(day, list);
     }
   }
+  const byId = new Map(milestones.map((m) => [m.id, m]));
+  /** @type {Set<string>} */
+  const linked = new Set();
+  /** @type {TimelineItem[]} */
+  const annItems = anniversaries.map((a) => {
+    const id = anniversaryMilestoneId(a.key);
+    const m = byId.get(id) || null;
+    if (m) linked.add(id);
+    return /** @type {TimelineItem} */ ({ kind: 'anniversary', key: `a:${a.key}`, date: a.date, anniversary: a, milestone: m, photos: m ? byMilestone.get(id) || [] : [] });
+  });
   /** @type {TimelineItem[]} */
   const items = [
-    ...milestones.map((m) => /** @type {TimelineItem} */ ({ kind: 'milestone', key: `m:${m.id}`, date: m.happened_on, milestone: m, photos: byMilestone.get(m.id) || [] })),
+    ...annItems,
+    ...milestones.filter((m) => !linked.has(m.id)).map((m) => /** @type {TimelineItem} */ ({ kind: 'milestone', key: `m:${m.id}`, date: m.happened_on, milestone: m, photos: byMilestone.get(m.id) || [] })),
     ...[...looseByDay].map(([day, list]) => /** @type {TimelineItem} */ ({ kind: 'photos', key: `p:${day}`, date: day, photos: list })),
   ];
+  const rank = { anniversary: 0, milestone: 1, photos: 2 };
   return items.sort(
     (a, b) =>
       desc(a.date, b.date) ||
-      // Same day: milestones before loose photos, newer milestones first.
-      (a.kind === b.kind ? (a.kind === 'milestone' && b.kind === 'milestone' ? desc(a.milestone.created_at, b.milestone.created_at) : 0) : a.kind === 'milestone' ? -1 : 1),
+      // Same day: the anniversary, then milestones (newer first), then loose photos.
+      rank[a.kind] - rank[b.kind] ||
+      (a.kind === 'milestone' && b.kind === 'milestone' ? desc(a.milestone.created_at, b.milestone.created_at) : 0),
   );
 }
 

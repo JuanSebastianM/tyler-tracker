@@ -1,5 +1,7 @@
 // #/profile/memories: milestones and photos, newest first, grouped by month, with Tyler's age at
-// each one. Editors add milestones (with photos) and loose photos, edit and delete them.
+// each one, plus every month-birthday / birthday reached so far (computed; "Ver celebración" replays
+// it). Editors add milestones (with photos) and loose photos, edit and delete them, and add a note
+// or photos to an anniversary.
 import { html, useState } from '../../../vendor/preact.js';
 import { t, formatDate } from '../../lib/i18n.js';
 import { EditorOnly, useIsEditor } from '../../lib/auth.js';
@@ -8,6 +10,10 @@ import { Card, Button, IconButton, Fab, Sheet, List, ListRow, EmptyState, Skelet
 import { milestones, photos, petProfile, useTimezone } from '../../data/stores.js';
 import { photoUrl } from '../../data/photos.js';
 import { DEFAULT_BIRTH_DATE } from '../../config.js';
+import { getToday } from '../../data/derived.js';
+import { anniversariesThrough } from '../../lib/anniversary.js';
+import { anniversaryLabel, anniversaryKind } from '../birthdays/format.js';
+import { playCelebration } from '../birthdays/celebration.js';
 import { buildTimeline, groupByMonth, timelinePhotos, photoDate, unusedSuggestions } from './logic.js';
 import { ageLabel, monthLabel, suggestions } from './format.js';
 import { MilestoneSheet, AddPhotosSheet, EditPhotoSheet } from './memory-forms.js';
@@ -19,6 +25,7 @@ import { MilestoneSheet, AddPhotosSheet, EditPhotoSheet } from './memory-forms.j
 /**
  * @typedef {{ kind: 'none' } | { kind: 'choose' } | { kind: 'addMilestone', title?: string } |
  *   { kind: 'editMilestone', milestone: Milestone, photos: Photo[] } | { kind: 'addPhotos' } |
+ *   { kind: 'anniversary', anniversary: import('../../lib/anniversary.js').Anniversary, milestone: Milestone | null, photos: Photo[] } |
  *   { kind: 'editPhoto', photo: Photo }} Panel
  */
 
@@ -34,11 +41,16 @@ export function MemoriesScreen() {
   const [panel, setPanel] = useState(/** @type {Panel} */ ({ kind: 'none' }));
   const [viewer, setViewer] = useState(/** @type {{ index: number, opener: HTMLElement | null } | null} */ (null));
 
-  const items = buildTimeline(ms, ps, tz);
+  // Anniversaries only from the real birth date (cached or loaded), never the default.
+  const anniversaries = profile?.birth_date ? anniversariesThrough(profile.birth_date, getToday(tz).date) : [];
+  const items = buildTimeline(ms, ps, tz, anniversaries);
   const months = groupByMonth(items);
   const allPhotos = timelinePhotos(items);
   const viewerPhotos = allPhotos.map((p) => ({ id: p.id, url: photoUrl(p.storage_path), caption: p.caption || '', date: photoDate(p, tz) }));
-  const loading = !items.length && (mState.status === 'idle' || mState.status === 'loading') && (pState.status === 'idle' || pState.status === 'loading');
+  // The automatic anniversaries are not "memories" the parents saved: with nothing stored yet the
+  // empty state (and its quick picks) still shows, above them.
+  const nothingStored = !ms.length && !ps.length;
+  const loading = nothingStored && (mState.status === 'idle' || mState.status === 'loading') && (pState.status === 'idle' || pState.status === 'loading');
   const close = () => setPanel({ kind: 'none' });
 
   /** @param {Photo} p @param {any} e */
@@ -47,8 +59,17 @@ export function MemoriesScreen() {
   return html`<div class="profile memories stack">
     ${loading
       ? html`<${Card}><${Skeleton} lines=${4} /></${Card}>`
-      : items.length
-        ? months.map(
+      : html`${nothingStored
+            ? html`<${Card}>
+                <${EmptyState}
+                  icon="camera"
+                  title=${t('profile.memories.emptyTitle')}
+                  body=${isEditor ? t('profile.memories.emptyBodyEditor') : t('profile.memories.emptyBody')}
+                />
+                <${EditorOnly}><${QuickPicks} milestones=${ms} onPick=${(/** @type {string} */ title) => setPanel({ kind: 'addMilestone', title })} /></${EditorOnly}>
+              </${Card}>`
+            : null}
+          ${months.map(
             (g) => html`<section class="memories-month" key=${g.month} aria-labelledby=${`month-${g.month}`}>
               <h2 class="memories-month-title" id=${`month-${g.month}`}>${monthLabel(g.month)}</h2>
               <ol class="timeline">
@@ -58,21 +79,19 @@ export function MemoriesScreen() {
                       item=${item}
                       birth=${birth}
                       onPhoto=${openPhoto}
-                      onEdit=${isEditor && item.kind === 'milestone' ? () => setPanel({ kind: 'editMilestone', milestone: item.milestone, photos: item.photos }) : null}
+                      onEdit=${!isEditor
+                        ? null
+                        : item.kind === 'milestone'
+                          ? () => setPanel({ kind: 'editMilestone', milestone: item.milestone, photos: item.photos })
+                          : item.kind === 'anniversary'
+                            ? () => setPanel({ kind: 'anniversary', anniversary: item.anniversary, milestone: item.milestone, photos: item.photos })
+                            : null}
                     />
                   </li>`,
                 )}
               </ol>
             </section>`,
-          )
-        : html`<${Card}>
-            <${EmptyState}
-              icon="camera"
-              title=${t('profile.memories.emptyTitle')}
-              body=${isEditor ? t('profile.memories.emptyBodyEditor') : t('profile.memories.emptyBody')}
-            />
-            <${EditorOnly}><${QuickPicks} milestones=${ms} onPick=${(/** @type {string} */ title) => setPanel({ kind: 'addMilestone', title })} /></${EditorOnly}>
-          </${Card}>`}
+          )}`}
     <${EditorOnly}>
       <${Fab} label=${t('profile.memories.add')} onClick=${() => setPanel({ kind: 'choose' })} data-testid="fab-add" />
     </${EditorOnly}>
@@ -87,6 +106,9 @@ export function MemoriesScreen() {
       : null}
     ${panel.kind === 'addMilestone' ? html`<${MilestoneSheet} milestone=${null} initialTitle=${panel.title || ''} onClose=${close} />` : null}
     ${panel.kind === 'editMilestone' ? html`<${MilestoneSheet} milestone=${panel.milestone} existingPhotos=${panel.photos} onClose=${close} />` : null}
+    ${panel.kind === 'anniversary'
+      ? html`<${MilestoneSheet} milestone=${panel.milestone} existingPhotos=${panel.photos} anniversary=${panel.anniversary} onClose=${close} />`
+      : null}
     ${panel.kind === 'addPhotos' ? html`<${AddPhotosSheet} onClose=${close} />` : null}
     ${panel.kind === 'editPhoto' ? html`<${EditPhotoSheet} photo=${panel.photo} onClose=${close} />` : null}
 
@@ -117,8 +139,27 @@ function TimelineEntry({ item, birth, onPhoto, onEdit }) {
   const age = ageLabel(birth, item.date);
   const head = html`<div class="entry-meta">
     <time datetime=${item.date}>${formatDate(item.date, 'long')}</time>
-    ${age ? html`<${Badge} tone="gold">${age}</${Badge}>` : null}
+    ${item.kind === 'anniversary' ? html`<${Badge} tone="gold" icon="balloon">${anniversaryKind(item.anniversary)}</${Badge}>` : age ? html`<${Badge} tone="gold">${age}</${Badge}>` : null}
   </div>`;
+  if (item.kind === 'anniversary') {
+    const m = item.milestone;
+    const title = anniversaryLabel(item.anniversary);
+    return html`<article class=${`card entry entry-anniversary${m?._pending ? ' is-pending' : ''}`} data-testid="anniversary-entry" data-key=${item.anniversary.key}>
+      <span class="entry-dot entry-dot-anniversary" aria-hidden="true"><${Icon} name="balloon" size=${15} strokeWidth=${2.2} /></span>
+      <div class="entry-head">
+        <div>${head}<h3 class="entry-title">${title}${m?._pending ? html` <${PendingMark} row=${m} />` : null}</h3></div>
+        ${onEdit && m ? html`<${IconButton} icon="edit" label=${t('birthdays.memories.editNamed', { title })} onClick=${onEdit} data-testid="edit-anniversary" />` : null}
+      </div>
+      ${m?.story ? html`<p class="entry-story pre-line">${m.story}</p>` : null}
+      <${PhotoGrid} photos=${item.photos} onPhoto=${onPhoto} />
+      <div class="button-row entry-actions">
+        <${Button} variant="secondary" size="sm" icon="balloon" aria-label=${t('birthdays.replayNamed', { title })} onClick=${() => playCelebration(item.anniversary)} data-testid="replay-celebration">${t('birthdays.replay')}</${Button}>
+        ${onEdit && !m
+          ? html`<${Button} variant="ghost" size="sm" icon="camera" aria-label=${t('birthdays.memories.addNamed', { title })} onClick=${onEdit} data-testid="add-to-anniversary">${t('birthdays.memories.add')}</${Button}>`
+          : null}
+      </div>
+    </article>`;
+  }
   if (item.kind === 'milestone') {
     const m = item.milestone;
     return html`<article class=${`card entry entry-milestone${m._pending ? ' is-pending' : ''}`} data-testid="milestone-entry">
