@@ -74,7 +74,7 @@ export async function fakeBrowserPush(page, o = {}) {
  * @param {import('playwright/test').Page} page
  */
 export async function mockPushFunction(page, { known = [], failWrites = false } = {}) {
-  const fn = { calls: [], subs: new Map(known.map((e) => [e, { endpoint: e, locale: 'es', meals: true, due: true }])), failWrites, testStatus: 200, down: false };
+  const fn = { calls: [], subs: new Map(known.map((e) => [e, { endpoint: e, locale: 'es', meals: true, due: true, birthdays: true }])), failWrites, testStatus: 200, down: false };
   await page.route(`${SUPABASE_URL}/functions/v1/push`, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
@@ -89,7 +89,7 @@ export async function mockPushFunction(page, { known = [], failWrites = false } 
         return json(200, { public_key: PUBLIC_KEY, subscription: (body.endpoint && fn.subs.get(body.endpoint)) || null });
       case 'subscribe': {
         if (body.old_endpoint) fn.subs.delete(body.old_endpoint);
-        const row = { endpoint: body.subscription.endpoint, locale: body.locale, meals: true, due: true, ...(fn.subs.get(body.subscription.endpoint) || {}) };
+        const row = { endpoint: body.subscription.endpoint, locale: body.locale, meals: true, due: true, birthdays: true, ...(fn.subs.get(body.subscription.endpoint) || {}) };
         row.locale = body.locale;
         fn.subs.set(row.endpoint, row);
         return json(200, { subscription: row });
@@ -99,6 +99,7 @@ export async function mockPushFunction(page, { known = [], failWrites = false } 
         if (!row) return json(404, { error: 'not_found' });
         if (body.meals != null) row.meals = body.meals;
         if (body.due != null) row.due = body.due;
+        if (body.birthdays != null) row.birthdays = body.birthdays;
         if (body.locale) row.locale = body.locale;
         return json(200, { subscription: row });
       }

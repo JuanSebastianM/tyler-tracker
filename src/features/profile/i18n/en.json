@@ -242,7 +242,7 @@
   },
   "push": {
     "title": "Notifications",
-    "intro": "Alerts on this phone when a meal isn't logged on time, and the day before and the day of vaccines, dewormings, vet follow-ups and reminders.",
+    "intro": "Alerts on this phone when a meal isn't logged on time; the day before and the day of vaccines, dewormings, vet follow-ups and reminders; and on his month-birthdays and birthdays.",
     "onBadge": "On",
     "checking": "Checking this phone…",
     "enable": "Turn on for this phone",
@@ -254,6 +254,8 @@
     "mealsHint": "At each meal time that isn't logged, and again 30 minutes later.",
     "due": "Due dates",
     "dueHint": "At 8:00 AM the day before and on the day; reminders with a time, also at that time.",
+    "birthdays": "Month-birthdays and birthdays",
+    "birthdaysHint": "At 8:00 AM on each month-birthday (until the first year), then on each birthday.",
     "test": "Send a test notification",
     "testSent": "Test sent. It should arrive in a few seconds.",
     "checkFailed": "Couldn't check the notification status. Check your connection.",

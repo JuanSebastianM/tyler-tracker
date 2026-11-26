@@ -1,4 +1,4 @@
-// Ajustes → Notificaciones (editors only): opt this phone in to meal and due-date alerts, switch each
+// Ajustes → Notificaciones (editors only): opt this phone in to meal, due-date and birthday alerts, switch each
 // kind on or off, send a test. Device logic lives in src/lib/push.js; the server in
 // supabase/functions/push.
 import { html, useEffect } from '../../../vendor/preact.js';
@@ -38,7 +38,7 @@ export function PushSettings() {
     if (r.ok) toast(t('profile.push.disabled'), { tone: 'success' });
     else toastError(r.code);
   };
-  /** @param {'meals' | 'due'} name @param {boolean} v */
+  /** @param {'meals' | 'due' | 'birthdays'} name @param {boolean} v */
   const toggle = async (name, v) => {
     const r = await setPushPref(name, v);
     if (!r.ok) toastError(r.code);
@@ -54,7 +54,7 @@ export function PushSettings() {
   </section>`;
 }
 
-/** @param {{ s: import('../../lib/push.js').PushState, enable: () => void, test: () => void, disable: () => void, toggle: (n: 'meals' | 'due', v: boolean) => void }} p */
+/** @param {{ s: import('../../lib/push.js').PushState, enable: () => void, test: () => void, disable: () => void, toggle: (n: 'meals' | 'due' | 'birthdays', v: boolean) => void }} p */
 function Body({ s, enable, test, disable, toggle }) {
   if (s.support === 'needs-install') {
     return html`<${Notice} icon="share" testid="push-install" title=${t('profile.push.install.title')}>
@@ -88,6 +88,7 @@ function Body({ s, enable, test, disable, toggle }) {
     return html`<div class="push-on">
       <${Switch} label=${t('profile.push.meals')} hint=${t('profile.push.mealsHint')} checked=${s.prefs.meals} onValue=${(/** @type {boolean} */ v) => toggle('meals', v)} />
       <${Switch} label=${t('profile.push.due')} hint=${t('profile.push.dueHint')} checked=${s.prefs.due} onValue=${(/** @type {boolean} */ v) => toggle('due', v)} />
+      <${Switch} label=${t('profile.push.birthdays')} hint=${t('profile.push.birthdaysHint')} checked=${s.prefs.birthdays} onValue=${(/** @type {boolean} */ v) => toggle('birthdays', v)} />
       <div class="button-row push-actions">
         <${Button} variant="secondary" size="sm" icon="bell" loading=${s.busy === 'test'} onClick=${test} data-testid="push-test">${t('profile.push.test')}</${Button}>
         <${Button} variant="ghost" size="sm" loading=${s.busy === 'disable'} onClick=${disable} data-testid="push-disable">${t('profile.push.disable')}</${Button}>

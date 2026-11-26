@@ -26,7 +26,7 @@ export const PUSH_URL = `${SUPABASE_URL}/functions/v1/push`;
 
 /**
  * @typedef {'idle' | 'checking' | 'off' | 'on' | 'denied' | 'lost' | 'error'} PushStatus
- * @typedef {{ meals: boolean, due: boolean }} PushPrefs
+ * @typedef {{ meals: boolean, due: boolean, birthdays: boolean }} PushPrefs  birthdays: missing on the server (before migration 0008) = on
  * @typedef {object} PushState
  * @property {import('./push-logic.js').PushSupport | 'unknown'} support
  * @property {PushStatus} status
@@ -36,7 +36,7 @@ export const PUSH_URL = `${SUPABASE_URL}/functions/v1/push`;
  */
 
 /** @type {import('./store.js').Store<PushState>} */
-export const pushStore = createStore(/** @type {PushState} */ ({ support: 'unknown', status: 'idle', prefs: { meals: true, due: true }, busy: null, error: null }));
+export const pushStore = createStore(/** @type {PushState} */ ({ support: 'unknown', status: 'idle', prefs: { meals: true, due: true, birthdays: true }, busy: null, error: null }));
 
 /** @typedef {{ ok: boolean, data?: any, code?: string }} PushResult  ok: data; else code */
 
@@ -92,9 +92,9 @@ async function getRegistration() {
   return registration;
 }
 
-/** @param {Partial<PushState>} patch @param {PushPrefs | null} [prefs] */
+/** @param {Partial<PushState>} patch @param {Partial<PushPrefs> | null} [prefs] */
 function setState(patch, prefs) {
-  pushStore.set((s) => ({ ...s, ...patch, prefs: prefs ? { meals: !!prefs.meals, due: !!prefs.due } : s.prefs }));
+  pushStore.set((s) => ({ ...s, ...patch, prefs: prefs ? { meals: !!prefs.meals, due: !!prefs.due, birthdays: prefs.birthdays !== false } : s.prefs }));
 }
 
 /** @param {PushSubscription} sub */
@@ -256,8 +256,8 @@ async function currentEndpoint() {
 }
 
 /**
- * Switch meal or due alerts for this device. Optimistic: the switch moves at once and goes back if
- * the server refuses. @param {'meals' | 'due'} name @param {boolean} value @returns {Promise<PushResult>}
+ * Switch meal, due or birthday alerts for this device. Optimistic: the switch moves at once and goes
+ * back if the server refuses. @param {'meals' | 'due' | 'birthdays'} name @param {boolean} value @returns {Promise<PushResult>}
  */
 export async function setPushPref(name, value) {
   const before = pushStore.get().prefs;
@@ -307,7 +307,7 @@ export async function disablePush() {
   }
 }
 
-const IDLE_STATE = /** @type {PushState} */ ({ support: 'unknown', status: 'idle', prefs: { meals: true, due: true }, busy: null, error: null });
+const IDLE_STATE = /** @type {PushState} */ ({ support: 'unknown', status: 'idle', prefs: { meals: true, due: true, birthdays: true }, busy: null, error: null });
 
 /** The registration if it is there within `ms` (sign-out must not wait the full 8 s). @param {number} ms */
 const quickRegistration = (ms) => (registration ? Promise.resolve(registration) : Promise.race([getRegistration(), new Promise((r) => setTimeout(() => r(null), ms))]));

@@ -242,7 +242,7 @@
   },
   "push": {
     "title": "Notificaciones",
-    "intro": "Avisos en este teléfono si una comida no se ha registrado a su hora, y el día antes y el día de vacunas, desparasitaciones, controles y recordatorios.",
+    "intro": "Avisos en este teléfono si una comida no se ha registrado a su hora; el día antes y el día de vacunas, desparasitaciones, controles y recordatorios; y sus cumplemeses y cumpleaños.",
     "onBadge": "Activas",
     "checking": "Revisando este teléfono…",
     "enable": "Activar en este teléfono",
@@ -254,6 +254,8 @@
     "mealsHint": "A la hora de cada comida sin registrar, y otra vez 30 minutos después.",
     "due": "Vencimientos",
     "dueHint": "A las 8:00 a. m. del día antes y del día; los recordatorios con hora, también a esa hora.",
+    "birthdays": "Cumplemeses y cumpleaños",
+    "birthdaysHint": "A las 8:00 a. m. del día en que cumple meses (hasta el primer año) y luego cada cumpleaños.",
     "test": "Enviar notificación de prueba",
     "testSent": "Prueba enviada. Debería llegar en unos segundos.",
     "checkFailed": "No se pudo revisar el estado de las notificaciones. Revisa la conexión.",
