@@ -28,6 +28,46 @@
       ],
       "reviewed_on": "2026-11-13",
       "added_on": "2026-11-13"
+    },
+    {
+      "id": "vaccine-day-food-soreness-fever",
+      "category": "health",
+      "question": {
+        "es": "¿Puede comer antes de una vacuna? ¿Y qué hacemos si después le duele o le da fiebre?",
+        "en": "Can he eat before a vaccine? And what do we do if he is sore or has a fever afterwards?"
+      },
+      "answer": {
+        "es": "Sí, puede comer. Una vacuna no exige ayuno, y a un cachorro no le conviene pasar muchas horas sin comida.\n\n## Antes de ir\n- **Comida:** dásela más o menos una hora antes de salir, no justo antes de subir al carro. Si se marea, dale la mitad y el resto al volver.\n- **Agua:** normal. Lleva unos pocos premios o concentrado para distraerlo.\n- **Excepción:** si además le harán algo con sedación, anestesia o exámenes de sangre, pregunta antes por el ayuno.\n- **Cuéntale al veterinario** si tuvo una enfermedad o tratamiento reciente, si reaccionó a otra vacuna, o si hoy tiene diarrea, vómito, decaimiento o no quiere comer. El veterinario decide si lo vacuna o lo aplaza.\n\n## Después: lo normal\nPuede tener sueño, comer un poco menos, sentir dolor en el sitio de la inyección o tener fiebre leve. Suele empezar en las primeras horas y pasar en 1 o 2 días. Quédense unos 30 minutos en la clínica o cerca, por si hay una reacción.\n\n## ¿Lo podemos sobar si le duele?\nSí, con caricias suaves y lejos del sitio de la inyección. No masajeen ni aprieten esa zona.\n- Si está muy adolorido, pueden ponerle un paño fresco (no hielo directo) 5 a 10 minutos, si se deja.\n- Al alzarlo, no hagan presión donde lo inyectaron.\n- **No le den medicamentos de humanos** (ibuprofeno, acetaminofén, naproxeno, aspirina): pueden ser tóxicos para él.\n- Una bolita pequeña y firme es común y suele desaparecer sola. Llamen si crece, está caliente, supura, duele más o sigue ahí después de 3 semanas.\n\n## ¿Le puede dar fiebre?\nSí, leve. La nariz seca o caliente no sirve para saberlo; lo confiable es un termómetro digital rectal con lubricante.\n- **Normal:** unos 38 a 39,2 °C.\n- **39,4 °C o más:** es fiebre. Llamen al veterinario.\n- **40 °C o más:** urgencias.\n\nDéjenlo descansar en un lugar fresco, con agua a la mano. No lo bañen con agua fría.\n\n## Cuándo llamar o volver\n- **De inmediato:** hinchazón en la cara, ronchas, dificultad para respirar, vómito o diarrea repetidos, debilidad extrema o desmayo.\n- **Ese mismo día:** está muy decaído, no toma agua, o tiene cualquier vómito o diarrea.\n- **Si algo leve dura más de 1 o 2 días**, llamen también.",
+        "en": "Yes, he can eat. A vaccine does not require fasting, and a puppy should not go many hours without food.\n\n## Before you go\n- **Food:** feed him about an hour before leaving, not right before getting in the car. If he gets carsick, give him half and the rest when you are back.\n- **Water:** as usual. Bring a few treats or some kibble to distract him.\n- **Exception:** if he is also having anything done with sedation, anesthesia or blood tests, ask about fasting first.\n- **Tell the vet** if he had a recent illness or treatment, if he reacted to another vaccine, or if today he has diarrhea, vomiting, low energy or no appetite. The vet decides whether to vaccinate or postpone.\n\n## Afterwards: what is normal\nHe may be sleepy, eat a little less, be sore where he got the shot or have a mild fever. It usually starts within the first hours and passes in 1 or 2 days. Stay about 30 minutes at or near the clinic in case he has a reaction.\n\n## Can we pet him if he is sore?\nYes, with gentle strokes away from the injection site. Do not massage or squeeze that area.\n- If he is very sore, you can hold a cool cloth on it (no direct ice) for 5 to 10 minutes, if he lets you.\n- When you pick him up, do not press where he got the shot.\n- **Do not give him human medicines** (ibuprofen, acetaminophen, naproxen, aspirin): they can be toxic to him.\n- A small, firm lump is common and usually goes away on its own. Call if it grows, feels hot, oozes, hurts more or is still there after 3 weeks.\n\n## Can he get a fever?\nYes, a mild one. A dry or warm nose does not tell you; the reliable way is a digital rectal thermometer with lubricant.\n- **Normal:** about 38 to 39.2 °C.\n- **39.4 °C or higher:** this is a fever. Call the vet.\n- **40 °C or higher:** emergency care.\n\nLet him rest somewhere cool, with water within reach. Do not bathe him in cold water.\n\n## When to call or go back\n- **Immediately:** facial swelling, hives, trouble breathing, repeated vomiting or diarrhea, extreme weakness or collapse.\n- **The same day:** he is very low on energy, is not drinking, or has any vomiting or diarrhea.\n- **If something mild lasts more than 1 or 2 days**, call as well."
+      },
+      "sources": [
+        {
+          "title": "AVMA: Vaccination FAQ",
+          "url": "https://avma.org/vaccination-faq"
+        },
+        {
+          "title": "VCA: Care for your pet after vaccination",
+          "url": "https://vcahospitals.com/know-your-pet/care-for-your-pet-after-vaccination"
+        },
+        {
+          "title": "Zoetis: What to expect after your pet's vaccines",
+          "url": "https://www.zoetisus.com/content/_assets/docs/PDFs/ZPN/what-to-expect-after-your-pets-vaccine.pdf"
+        },
+        {
+          "title": "PetMD: Fever in dogs",
+          "url": "https://petmd.com/dog/conditions/immune/c_dg_fever"
+        },
+        {
+          "title": "AKC: Dog fever and temperature",
+          "url": "https://www.akc.org/expert-advice/health/dog-fever-and-temperature/"
+        },
+        {
+          "title": "Royal Canin: Your puppy's first visit to the vet",
+          "url": "https://www.royalcanin.com/us/dogs/puppy/your-puppys-first-visit-to-the-vet"
+        }
+      ],
+      "reviewed_on": "2026-12-17",
+      "added_on": "2026-12-17"
     }
   ]
 }
