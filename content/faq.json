@@ -68,6 +68,30 @@
       ],
       "reviewed_on": "2026-12-17",
       "added_on": "2026-12-17"
+    },
+    {
+      "id": "three-meals-schedule-12-weeks",
+      "category": "feeding",
+      "question": {
+        "es": "La vet aprobó pasar de 4 a 3 comidas. ¿Cómo reorganizamos el horario y cuánto le damos?",
+        "en": "The vet approved going from 4 to 3 meals. How do we reorganize the schedule and how much do we give him?"
+      },
+      "answer": {
+        "es": "Sí. La veterinaria aprobó pasar de 4 a 3 comidas (19 dic 2026, a las 12 semanas). Lo que importa es que **el total del día siga igual**: venía comiendo 40 g × 4 = 160 g al día de Agility Gold Grandes Cachorros.\n\n## Horario\n- **7:00 am:** 55 g, y salida al baño justo después.\n- **12:30 pm:** 55 g.\n- **6:00 pm:** 50 g. Puede correrse hasta las 7:00 pm, pero no más tarde, para que alcance a hacer popó antes de dormir.\n\nAsí quedan unas 5–6 horas entre comidas de día y una noche sin comida, lo que ayuda a que duerma de corrido y tenga menos accidentes.\n\n## ¿No son demasiadas horas de noche sin comer?\nSon unas 12–13 horas, y para un Golden sano de esta edad está bien: casi todo ese tiempo lo pasa durmiendo. El riesgo de bajones de azúcar con ayunos largos es de cachorros de razas muy pequeñas. Si quieren acortar la noche, pueden usar 7:00 / 13:00 / 19:00 (12 horas exactas).\n\n**Señales de que la noche le queda larga:**\n- Vomita espuma o líquido amarillo (bilis) en ayunas por la mañana.\n- Se despierta muy temprano llorando de hambre todos los días.\n\nSi pasa, denle un snack pequeño antes de dormir, sacado de su ración del día (unas croquetas como premio al entrar al guacal). No hace falta volver a 4 comidas. Si los vómitos siguen, coméntenlo con la vet.\n\n## Cómo hacer el cambio\n1. Días 1–2: correr la comida de la noche a las 8 pm y la de la tarde a las 4–5 pm.\n2. Día 3 en adelante: quitar la de la noche, dejar el horario de arriba y subir las porciones para que el total siga en 160 g.\n3. Los primeros días puede pedir comida a la hora vieja; se acostumbra rápido si son constantes.\n\nSi la popó se pone blanda con porciones más grandes, bajen un poco unos días y suban de a poco.\n\n## La cantidad tiene que crecer con él\nPésenlo más o menos cada 2 semanas y compárenlo con la tabla del empaque. Cuando el total diario suba, repártanlo entre las 3 comidas y actualicen el horario en la app (Tyler → Horario de comidas).",
+        "en": "Yes. The vet approved going from 4 to 3 meals (Dec 19, 2026, at 12 weeks). What matters is that **the daily total stays the same**: he was eating 40 g × 4 = 160 g a day of Agility Gold Large Breed Puppy.\n\n## Schedule\n- **7:00 am:** 55 g, with a potty break right after.\n- **12:30 pm:** 55 g.\n- **6:00 pm:** 50 g. It can move to 7:00 pm, but no later, so he has time to poop before bed.\n\nThat leaves about 5–6 hours between meals during the day and a food-free night, which helps him sleep through and have fewer accidents.\n\n## Isn't that too long overnight without food?\nIt is about 12–13 hours, and for a healthy Golden his age that is fine: he sleeps through most of it. The low blood sugar risk from long fasts applies to very small breed puppies. If you want a shorter night, use 7:00 / 13:00 / 19:00 (exactly 12 hours).\n\n**Signs the night is too long for him:**\n- He vomits yellow foam or liquid (bile) on an empty stomach in the morning.\n- He wakes up very early crying from hunger every day.\n\nIf that happens, give him a small bedtime snack taken from his daily ration (a few kibbles as a reward for going into the crate). No need to go back to 4 meals. If the vomiting continues, mention it to the vet.\n\n## How to switch\n1. Days 1–2: move the late meal to 8 pm and the afternoon meal to 4–5 pm.\n2. Day 3 onwards: drop the late meal, use the schedule above and increase the portions so the total stays at 160 g.\n3. For the first few days he may ask for food at the old time; he adjusts quickly if you stay consistent.\n\nIf his stool gets soft with bigger portions, go a bit lower for a few days and increase gradually.\n\n## The amount has to grow with him\nWeigh him about every 2 weeks and check the chart on the bag. When the daily total goes up, split it across the 3 meals and update the schedule in the app (Tyler → Meal schedule)."
+      },
+      "sources": [
+        {
+          "title": "AKC: Puppy feeding fundamentals",
+          "url": "https://www.akc.org/expert-advice/nutrition/puppy-feeding-fundamentals/"
+        },
+        {
+          "title": "AAHA: Tips and timelines for transitioning your pet to a new food",
+          "url": "https://www.aaha.org/wp-content/uploads/globalassets/05-pet-health-resources/nutritionalresources/petparent/aaha-tips-and-timelines.pdf"
+        }
+      ],
+      "reviewed_on": "2026-12-19",
+      "added_on": "2026-12-19"
     }
   ]
 }
