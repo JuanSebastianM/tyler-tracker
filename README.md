@@ -205,6 +205,7 @@ The source of truth is `supabase/migrations/*.sql`, applied in order:
 | `0006_user_settings.sql` | `user_settings`: one row per signed-in user (`theme`, `color_mode`), readable and writable only by that user |
 | `0007_push.sql` | `push_subscriptions` (one row per phone that opted in, own row only), `push_config` and `push_sends` (service role only), `pg_cron` + `pg_net` and the 5-minute scheduler job |
 | `0008_birthdays.sql` | `push_subscriptions.birthdays_enabled` (the month-birthday switch, on by default) and the `birthday` kind in the `push_sends` ledger |
+| `0009_meal_increase.sql` | Data only: Tyler's food goes from 160 to 225 g a day by date. Two one-shot `pg_cron` jobs (`meal-step-200g`, `meal-step-225g`) change the grams in `settings.meal_slots` on 2026-12-29 and 2027-01-01, only if nobody edited them in between, and then remove themselves |
 
 Tables by purpose:
 
