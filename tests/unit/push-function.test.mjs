@@ -335,11 +335,12 @@ const SB = 'https://project.supabase.test';
 const USERS = { 'jwt-juan': 'u-juan', 'jwt-dani': 'u-dani', 'jwt-stranger': 'u-stranger' };
 
 /**
- * @param {{ pushStatus?: (url: string) => number, legacy?: boolean, birthDate?: string }} [o]
+ * @param {{ pushStatus?: (url: string) => number, legacy?: boolean, birthDate?: string, failTables?: string[] }} [o]
+ *   failTables: reads of these tables answer 500.
  *   legacy: the database before migration 0008 (no push_subscriptions.birthdays_enabled, the ledger's
  *   kind check without 'birthday'), like PostgREST answers it.
  */
-function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate } = {}) {
+function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate, failTables = [] } = {}) {
   const db = {
     push_config: [],
     push_subscriptions: [],
@@ -352,20 +353,22 @@ function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate } = {})
     dewormings: [],
     vet_visits: [],
     reminders: [],
+    checklist_done: [],
   };
+  const reads = [];
   const pushes = [];
   const parseVal = (v) => (v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v);
   const filtersOf = (params) => {
     const fs = [];
     for (const [k, raw] of params) {
       if (['select', 'limit', 'on_conflict', 'order'].includes(k)) continue;
-      const m = /^(not\.)?(eq|lt|gte|is)\.(.*)$/.exec(raw);
+      const m = /^(not\.)?(eq|lt|gte|is|like)\.(.*)$/.exec(raw);
       if (!m) throw new Error(`filter not supported: ${k}=${raw}`);
       const [, not, op, val] = m;
       const v = parseVal(val);
       fs.push((r) => {
         const x = r[k];
-        const res = op === 'eq' ? String(x) === String(v) : op === 'lt' ? x < v : op === 'gte' ? x >= v : x === v || (v === null && x == null);
+        const res = op === 'eq' ? String(x) === String(v) : op === 'like' ? String(x).startsWith(val.replace(/\*$/, '')) : op === 'lt' ? x < v : op === 'gte' ? x >= v : x === v || (v === null && x == null);
         return not ? !res : res;
       });
     }
@@ -403,6 +406,8 @@ function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate } = {})
       if (!kinds.includes(JSON.parse(init.body).kind)) return json(400, { code: '23514' });
     }
     if (method === 'GET') {
+      reads.push(url.pathname + url.search);
+      if (failTables.includes(table)) return json(500, { code: 'XX000' });
       let rows = db[table].filter(match);
       if (table === 'editors' && key !== 'secret-key') rows = rows.filter((r) => r.user_id === USERS[(headers.get('Authorization') || '').replace('Bearer ', '')]);
       const limit = Number(url.searchParams.get('limit') || 0);
@@ -444,7 +449,7 @@ function fakeBackend({ pushStatus = () => 201, legacy = false, birthDate } = {})
         body: JSON.stringify(body),
       }),
     ).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
-  return { db, pushes, clock, call, logs };
+  return { db, reads, pushes, clock, call, logs };
 }
 
 async function browserSubscription(endpoint = 'https://web.push.apple.com/device-1') {
@@ -688,4 +693,55 @@ test('handler: before migration 0008 nothing breaks (no column = on, older ledge
   assert.equal(t.body.sent, 1);
   assert.deepEqual(b.db.push_sends.map((x) => [x.id, x.kind]), [['bday:2026-11-25', 'due']]);
   assert.equal((await b.call({ action: 'tick' }, { secret })).body.sent, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Medicines of the treatment (the plan itself: treatment.test.mjs)
+// ---------------------------------------------------------------------------
+async function medsBackend(options) {
+  const b = fakeBackend(options);
+  const juan = await browserSubscription('https://web.push.apple.com/juan');
+  const dani = await browserSubscription('https://fcm.googleapis.com/fcm/send/dani');
+  await b.call({ action: 'subscribe', subscription: juan, locale: 'es' }, { jwt: 'jwt-juan' });
+  await b.call({ action: 'subscribe', subscription: dani, locale: 'en', due: false }, { jwt: 'jwt-dani' });
+  await b.call({ action: 'config' }, { jwt: 'jwt-juan' });
+  const secret = b.db.push_config[0].scheduler_secret;
+  b.db.settings[0].meal_slots = [{ slot: 1, time: '07:15' }];
+  const tick = async (iso) => {
+    b.clock.now = Date.parse(iso);
+    return (await b.call({ action: 'tick' }, { secret })).body;
+  };
+  return { ...b, tick, rx: () => b.db.push_sends.filter((s) => s.id.startsWith('rx:')).map((s) => [s.id, s.kind, s.sent]) };
+}
+
+test('handler: medicines go out at the slot and 30 min later until every dose is ticked, to phones with due alerts', async () => {
+  const b = await medsBackend();
+  b.db.checklist_done.push({ item_key: 'new-home.crate-setup' }, { item_key: 'rx:2026-12-28:am-food:metronid' });
+  await b.tick('2026-12-28T12:15:01Z'); // 07:15
+  await b.tick('2026-12-28T12:20:01Z');
+  await b.tick('2026-12-28T12:45:01Z'); // 07:45, Dipirona still not ticked
+  assert.deepEqual(b.rx(), [['rx:2026-12-28:am-food:first', 'due', 1], ['rx:2026-12-28:am-food:second', 'due', 1]]);
+  assert.ok(b.reads.includes('/rest/v1/checklist_done?select=item_key&item_key=like.rx%3A*'));
+
+  await b.tick('2026-12-28T17:30:01Z'); // 12:30
+  b.db.checklist_done.push({ item_key: 'rx:2026-12-28:lunch:probiodog' }, { item_key: 'rx:2026-12-28:lunch:gibalance' });
+  await b.tick('2026-12-28T18:00:01Z'); // 13:00, all ticked: nothing more
+  assert.deepEqual(b.rx().map((r) => r[0]).slice(2), ['rx:2026-12-28:lunch:first']);
+});
+
+test('handler: when the ticks cannot be read, meals, due dates and medicines still go out', async () => {
+  const b = await medsBackend({ failTables: ['checklist_done'] });
+  b.db.reminders.push({ id: 'r1', title: 'Control', due_on: '2026-12-28', due_time: '07:15', done_at: null });
+  const r = await b.tick('2026-12-28T12:15:01Z');
+  assert.deepEqual(b.db.push_sends.map((s) => s.id).sort(), ['due:reminders:r1:2026-12-28:time', 'meal:2026-12-28:1:first', 'rx:2026-12-28:am-food:first']);
+  assert.equal(r.failed, 0);
+  assert.ok(b.logs.some((l) => l.msg === 'medicine ticks not read' && l.error === '500 XX000'));
+});
+
+test('handler: outside the treatment the ticks are not even read', async () => {
+  const b = await medsBackend({ failTables: ['checklist_done'] });
+  await b.tick('2026-11-20T12:15:01Z');
+  await b.tick('2027-01-27T17:30:01Z');
+  assert.deepEqual(b.rx(), []);
+  assert.ok(!b.reads.some((x) => x.includes('checklist_done')));
 });

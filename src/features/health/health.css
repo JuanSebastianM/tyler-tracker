@@ -1,4 +1,5 @@
 /* Health feature styles. Scope every selector under .health */
+@import url('./treatment.css');
 
 /* Rows: list row + optional side button (calendar, mark done) */
 .health .health-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }

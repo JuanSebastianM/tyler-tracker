@@ -1,0 +1,38 @@
+/* Treatment: the "Medicinas de hoy" card on Hoy and #/health/treatment. Scope under .rx (it is used
+   in two features). */
+.rx .rx-slot + .rx-slot { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--c-line); }
+.rx .rx-head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); font-size: var(--fs-sm); font-weight: 500; font-family: var(--font-body); }
+.rx .rx-time { font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rx .rx-when { color: var(--c-ink-2); }
+.rx .rx-list { list-style: none; margin: 0; padding: 0; }
+.rx .rx-item {
+  display: flex; align-items: center; gap: var(--sp-3); width: calc(100% + 2 * var(--sp-2)); min-height: 56px; margin: 0 calc(var(--sp-2) * -1);
+  padding: var(--sp-2); background: none; border: 0; color: inherit; font: inherit; text-align: left; border-radius: var(--r-control);
+}
+.rx button.rx-item:hover { background: var(--c-surface-2); }
+.rx button.rx-item:disabled { opacity: 0.6; }
+.rx .rx-box {
+  flex: none; width: 30px; height: 30px; border-radius: 9px; border: 2px solid var(--c-line);
+  display: grid; place-items: center; color: transparent; background: var(--c-surface);
+}
+.rx button.rx-item .rx-box { border-color: var(--c-ink-2); }
+.rx .rx-item[aria-checked='true'] .rx-box { background: var(--c-green); border-color: var(--c-green); color: var(--c-surface); }
+.rx .rx-text, .rx .rx-line { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rx .rx-line { padding: var(--sp-2) 0; }
+.rx .rx-name { font-weight: 700; }
+.rx .rx-dose { overflow-wrap: break-word; }
+.rx .rx-by { margin: 0; color: var(--c-ink-2); font-size: var(--fs-sm); }
+.rx .rx-from { margin-bottom: var(--sp-3); }
+.rx .rx-item[aria-checked='true'] .rx-by { color: var(--c-green); font-weight: 650; }
+.rx .rx-status .badge { white-space: normal; text-align: left; }
+.rx .rx-status .badge .icon { flex: none; }
+.rx .rx-pending { margin: var(--sp-3) 0 0; padding-top: var(--sp-3); border-top: 1px solid var(--c-line); color: var(--c-ink-2); font-size: var(--fs-sm); }
+.rx .rx-link { display: inline-flex; align-items: center; min-height: var(--tap); }
+.rx .rx-stale {
+  display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
+  background: var(--c-warn-soft); color: var(--c-on-warn-soft); font-size: var(--fs-sm);
+}
+.rx .rx-stale .icon { flex: none; }
+.rx .rx-cautions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.rx .rx-cautions li { display: flex; gap: var(--sp-2); }
+.rx .rx-cautions .icon { flex: none; margin-top: 1px; color: var(--c-red); }

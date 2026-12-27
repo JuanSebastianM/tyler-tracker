@@ -1,9 +1,10 @@
 // Health overview (#/health): what is due next, latest weight and entries to each section.
 import { html, useState } from '../../../vendor/preact.js';
-import { t } from '../../lib/i18n.js';
+import { t, formatDate } from '../../lib/i18n.js';
 import { EditorOnly } from '../../lib/auth.js';
 import { href, navigate } from '../../lib/router.js';
 import { Card, List, ListRow, Fab, Sheet, Button, HealthDisclaimer } from '../../lib/ui/index.js';
+import { isActive, LAST_DATE } from '../../lib/treatment.js';
 import { vaccinations, dewormings, vetVisits, medications, reminders, weights } from '../../data/stores.js';
 import { DUE_KIND_PATH } from '../../data/derived.js';
 import { useHealthCtx } from './sections.js';
@@ -44,6 +45,12 @@ export function HealthScreen() {
   const due = ctx.due.slice(0, MAX_DUE);
 
   return html`<div class="health stack" data-testid="health-overview">
+    ${isActive(ctx.today)
+      ? html`<${Card}><${List}>
+          <${ListRow} icon="pill" iconTone="warn" title=${t('health.treatment.title')}
+            subtitle=${t('health.treatment.overview', { date: formatDate(LAST_DATE, 'medium') })} href=${href('/health/treatment')} data-testid="section-treatment" />
+        </${List}></${Card}>`
+      : null}
     <${Card} title=${t('health.overview.dueTitle')} data-testid="due-card">
       ${due.length
         ? html`<${List}>

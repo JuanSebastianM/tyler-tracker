@@ -61,6 +61,12 @@ meal reminder at the scheduled time if the meal is not logged, again 30 minutes 
 dates (vaccines, deworming, vet follow-ups, reminders) at 8:00 the day before and on the day.
 See `supabase/functions/push/README.md`.
 
+**Treatment.** While Tyler has a prescribed treatment, Hoy starts with "Medicinas de hoy": the day's
+doses by time, ticked off by whoever gave them (with name and time, on both phones). The whole plan is
+at `#/health/treatment`, and phones with due-date alerts on are told at each time, and again 30 minutes
+later, which doses are not ticked. The plan is data in `src/lib/treatment.js`, mirrored by the push
+function.
+
 **Month-birthdays and birthdays.** Until his first birthday Tyler has a "cumplemés" every month on
 his birth day-of-month (the month's last day when it has no such day), then a birthday once a
 year. On the day the app opens with balloons floating up, some carrying his profile photo

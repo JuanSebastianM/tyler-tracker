@@ -69,6 +69,18 @@ export function notificationText(spec: TextSpec, locale: Locale, petName: string
             : 'Happy month-birthday! Open the app to celebrate.';
       return es ? { title: `${name} cumple ${n} ${what} hoy`, body } : { title: `${name} turns ${n} ${what} today`, body };
     }
+    case 'med_first':
+    case 'med_second': {
+      const l = es ? 'es' : 'en';
+      const list = spec.doses.map((d) => `${d.name} ${d.dose[l]}${d.notDose ? ` (${d.notDose[l]})` : ''}`).join(', ');
+      // With the ticks unknown, never claim a dose is missing: it could be given twice.
+      if (spec.type === 'med_second' && !spec.unverified) return { title: es ? `Aún faltan medicinas de ${name}` : `${name} still needs his medicines`, body: list };
+      const time = formatClock(spec.time, locale);
+      return {
+        title: es ? `Medicinas de ${name} · ${time}` : `${name}'s medicines · ${time}`,
+        body: spec.unverified ? (es ? `Revisa primero si ya se las dieron: ${list}` : `Check first if he already got them: ${list}`) : list,
+      };
+    }
     case 'test':
       return es
         ? { title: `Prueba: avisos de ${name}`, body: `Así te avisaremos de las comidas y los vencimientos de ${name}.` }

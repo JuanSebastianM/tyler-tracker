@@ -2,6 +2,7 @@
 import { HealthScreen } from './health-screen.js';
 import { VaccinesScreen, DewormingScreen, VisitsScreen, MedicationsScreen, RemindersScreen } from './sections.js';
 import { WeightScreen } from './weight-screen.js';
+import { TreatmentScreen } from './treatment-screen.js';
 
 /** @type {import('../registry.js').Feature} */
 export const feature = {
@@ -9,6 +10,7 @@ export const feature = {
   tab: { icon: 'heart', order: 3 },
   routes: [
     { path: '/health', component: HealthScreen },
+    { path: '/health/treatment', component: TreatmentScreen, titleKey: 'health.treatment.title' },
     { path: '/health/vaccines', component: VaccinesScreen, titleKey: 'health.vaccines.title' },
     { path: '/health/deworming', component: DewormingScreen, titleKey: 'health.deworming.title' },
     { path: '/health/weight', component: WeightScreen, titleKey: 'health.weight.title' },

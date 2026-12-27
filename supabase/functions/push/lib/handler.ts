@@ -17,8 +17,9 @@ import {
   VAPID_TTL_S,
   type PushOutcome,
 } from './webpush.ts';
-import { feedingsSince, planTick, LEDGER_KIND, type Candidate, type TextSpec } from './schedule.ts';
+import { feedingsSince, planTick, windowDates, LEDGER_KIND, type Candidate, type TextSpec } from './schedule.ts';
 import { notificationText } from './text.ts';
+import { dosesOn } from './treatment.ts';
 
 /** Header the scheduler sends with `tick` (value read from push_config at call time). */
 export const SECRET_HEADER = 'x-push-secret';
@@ -198,6 +199,21 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
   }
   const petNameOf = async (svc: Rest) => (await petOf(svc)).name;
 
+  /**
+   * Keys of the ticked medicine doses, or null when they cannot be read: every other notification must
+   * still go out, and the medicine ones too (they then say the ticks are unknown).
+   */
+  async function tickedMeds(svc: Rest, dates: string[]): Promise<string[] | null> {
+    if (!dates.some((d) => dosesOn(d).length)) return [];
+    try {
+      const rows = await svc.select<{ item_key: string }>('checklist_done', `select=item_key&item_key=like.${enc('rx:')}*`);
+      return rows.map((r) => r.item_key);
+    } catch (e) {
+      log('warn', 'medicine ticks not read', { error: e instanceof RestError ? `${e.status} ${e.code}` : String((e as Error)?.name || e) });
+      return null;
+    }
+  }
+
   /** The scheduler's call: work out what is due now and send it, each notification once. */
   async function runTick(svc: Rest, cfg: PushConfig): Promise<TickResult> {
     const t = now();
@@ -216,17 +232,18 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
 
     const settingsRows = await svc.select<{ meal_slots: any; timezone: string }>('settings', 'select=meal_slots,timezone&id=eq.1');
     const tz = settingsRows[0]?.timezone || 'America/Bogota';
-    const [pet, feedings, vaccinations, dewormings, vetVisits, reminders] = await Promise.all([
+    const [pet, feedings, vaccinations, dewormings, vetVisits, reminders, ticked] = await Promise.all([
       petOf(svc),
       svc.select('feedings', `select=fed_at,meal_slot&meal_slot=not.is.null&fed_at=gte.${enc(feedingsSince(t, tz))}`),
       svc.select('vaccinations', 'select=id,vaccine,given_on,next_due_on'),
       svc.select('dewormings', 'select=id,product,kind,given_on,next_due_on'),
       svc.select('vet_visits', 'select=id,reason,visited_on,follow_up_on'),
       svc.select('reminders', 'select=id,title,due_on,due_time,done_at&done_at=is.null'),
+      tickedMeds(svc, windowDates(t, tz)),
     ]);
     const mealSlots = Array.isArray(settingsRows[0]?.meal_slots) ? settingsRows[0].meal_slots : [];
     const petName = pet.name;
-    const plan: Candidate[] = planTick(t, { timezone: tz, mealSlots, feedings, vaccinations, dewormings, vetVisits, reminders, birthDate: pet.birthDate });
+    const plan: Candidate[] = planTick(t, { timezone: tz, mealSlots, feedings, vaccinations, dewormings, vetVisits, reminders, birthDate: pet.birthDate, tickedMeds: ticked });
     result.candidates = plan.length;
 
     for (const c of plan) {

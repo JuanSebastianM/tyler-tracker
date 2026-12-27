@@ -12,12 +12,17 @@
 //  - Month-birthdays and birthdays (lib/anniversary.ts, the app's rule): 08:00 on the day,
 //    "Tyler cumple 3 meses hoy"; after the first birthday only the yearly ones.
 //
+// Owner's rule (2026-12-27):
+//  - Medicines of the treatment (lib/treatment.ts, the app's plan): per slot with a dose not ticked
+//    in checklist_done, at the slot time and 30 minutes later if any is still not ticked.
+//
 // Timing: the scheduler calls `tick` every 5 minutes. A notification whose time falls in
 // (now - TOLERANCE_MS, now + LEAD_MS] is sent; the send ledger (push_sends, keyed by `id`) makes
 // overlapping or repeated ticks send it once. Anything older than TOLERANCE_MS (the scheduler or the
 // function was down) is skipped instead of arriving late.
 import { addDays, clockMinutes, diffDays, localDate, zonedToUtcMs } from './dates.ts';
 import { anniversaryOn, type AnniversaryUnit } from './anniversary.ts';
+import { dosesOn, type Dose } from './treatment.ts';
 
 /** A tick may send this early (cron fires on the minute; the request reaches us a moment later). */
 export const LEAD_MS = 30_000;
@@ -25,6 +30,8 @@ export const LEAD_MS = 30_000;
 export const TOLERANCE_MS = 20 * 60_000;
 /** Second meal reminder, minutes after the slot time. */
 export const SECOND_MEAL_MIN = 30;
+/** Second medicine reminder, minutes after the slot time. */
+export const SECOND_MED_MIN = 30;
 /** Wall-clock time of the day-before and same-day due alerts. */
 export const DUE_ALERT_TIME = '08:00';
 /** Wall-clock time of the month-birthday / birthday notification. */
@@ -55,10 +62,12 @@ export type TextSpec =
   | { type: 'meal_first' | 'meal_second'; n: number; time: string }
   | { type: 'due_before' | 'due_today' | 'due_time'; kind: DueKind; title: string; time: string | null }
   | { type: 'birthday'; unit: AnniversaryUnit; count: number }
+  /** The doses not ticked yet; `unverified`: the ticks could not be read, some may be given already. */
+  | { type: 'med_first' | 'med_second'; time: string; doses: Dose[]; unverified: boolean }
   | { type: 'test' };
 
 export interface Candidate {
-  /** Deterministic ledger id: meal:<date>:<slot>:first|second, due:<table>:<row id>:<due date>:before|day|time, bday:<date> */
+  /** Deterministic ledger id: meal:<date>:<slot>:first|second, due:<table>:<row id>:<due date>:before|day|time, bday:<date>, rx:<date>:<slot>:first|second */
   id: string;
   /** Which subscription preference it needs. */
   pref: Pref;
@@ -203,6 +212,28 @@ export function birthdayCandidates(birthDate: string | null | undefined, dates: 
   return out;
 }
 
+/**
+ * Medicine reminders on `dates`, per slot with at least one dose not ticked. `ticked`: the item_key of
+ * the checklist_done rows; null when they could not be read, and then every dose counts as not ticked.
+ */
+export function medCandidates(dates: string[], ticked: string[] | null, tz: string): Candidate[] {
+  const done = new Set(ticked || []);
+  const out: Candidate[] = [];
+  for (const date of dates) {
+    const bySlot = new Map<string, Dose[]>();
+    for (const d of dosesOn(date)) if (!done.has(d.key)) bySlot.set(d.slot, [...(bySlot.get(d.slot) || []), d]);
+    for (const [slot, doses] of bySlot) {
+      const time = doses[0].time;
+      const at = zonedToUtcMs(date, time, tz);
+      const base = { pref: 'due' as const, path: '/today', tag: `rx-${date}-${slot}`, ttl: 30 * 60 };
+      const text = { time, doses, unverified: ticked === null };
+      out.push({ ...base, id: `rx:${date}:${slot}:first`, at, text: { type: 'med_first', ...text } });
+      out.push({ ...base, id: `rx:${date}:${slot}:second`, at: at + SECOND_MED_MIN * 60_000, text: { type: 'med_second', ...text } });
+    }
+  }
+  return out;
+}
+
 /** In the send window now: (now - TOLERANCE_MS, now + LEAD_MS]. */
 export const inWindow = (at: number, now: number): boolean => at > now - TOLERANCE_MS && at <= now + LEAD_MS;
 
@@ -216,6 +247,8 @@ export interface TickData {
   reminders: any[];
   /** pet_profile.birth_date ('YYYY-MM-DD'); null or missing: no birthday notifications. */
   birthDate?: string | null;
+  /** item_key of the ticked doses (checklist_done); null: could not be read. */
+  tickedMeds?: string[] | null;
 }
 
 /** Local dates whose notifications can fall in the window at `now` (yesterday covers 23:50 + 30 min). */
@@ -233,7 +266,8 @@ export function planTick(now: number, data: TickData): Candidate[] {
   // Only items due yesterday..tomorrow can have an alert in the window.
   const items = openDueItems(data).filter((i) => Math.abs(diffDays(today, i.dueOn)) <= 2);
   const birthdays = birthdayCandidates(data.birthDate, dates, tz);
-  return [...meals, ...dueCandidates(items, tz), ...birthdays].filter((c) => inWindow(c.at, now)).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  const meds = medCandidates(dates, data.tickedMeds ?? null, tz);
+  return [...meals, ...dueCandidates(items, tz), ...birthdays, ...meds].filter((c) => inWindow(c.at, now)).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }
 
 /** Start of the oldest local day whose feedings matter for `planTick` (UTC ISO). */

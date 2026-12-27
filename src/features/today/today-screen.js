@@ -17,6 +17,7 @@ import { EntrySheet, formatMinutes } from '../log/entry-ui.js';
 import { useNow, nowIso } from '../log/use-now.js';
 import { mealSlotStatus, extraMeals, lastSeen, ongoing, todoProgress } from './today-logic.js';
 import { BirthdayBanner } from '../birthdays/banner.js';
+import { TreatmentCard } from '../health/treatment-card.js';
 
 /** @typedef {import('../log/entry-ui.js').SheetTarget} SheetTarget */
 
@@ -323,6 +324,7 @@ export function TodayScreen() {
   return html`<div class="today stack">
     <${BirthdayBanner} today=${today} />
     <${AgeCard} today=${today} />
+    <${TreatmentCard} tz=${tz} today=${today} now=${now} />
     <${MealsCard} tz=${tz} today=${today} now=${now} openSheet=${openSheet} />
     <${EditorOnly}><${QuickLog} now=${now} openSheet=${openSheet} /></${EditorOnly}>
     <${LastSeenCard} tz=${tz} now=${now} />

@@ -69,6 +69,7 @@ src/
     push.js (+ push-logic.js) push notifications on this device; sw-push.js (service worker part)
     connectivity.js (online = browser + real request outcomes)  idb.js (outbox storage)
     anniversary.js (month-birthday / birthday rule, mirrored by the push function)
+    treatment.js (medication plan and its rules, mirrored by the push function)
     ui/                    UI kit (index.js re-exports everything); kitchen-sink.js = #/dev/ui;
                            photo-viewer.js + back-close.js (shared full-screen photo viewer)
   version.js               APP_VERSION, stamped at deploy ('dev' locally)
@@ -127,7 +128,7 @@ Source of truth: `supabase/migrations/*.sql`. Summary:
 - Public read, editor write: `pet_profile` (single row), `settings` (single row; `meal_slots` jsonb =
   `[{slot, time:"HH:MM", grams}]`), `feedings`, `routine_events` (`type` pee|poop|sleep|walk|play),
   `weights`, `vaccinations`, `dewormings`, `vet_visits`, `medications`, `reminders`, `training_skills`
-  (pk `skill_key` = training guide id), `checklist_done` (pk `item_key` = roadmap to-do key),
+  (pk `skill_key` = training guide id), `checklist_done` (pk `item_key` = roadmap to-do key, or `rx:...` for a medicine dose),
   `milestones`, `photos`.
 - Own row only: `user_settings` (migration 0006: `user_id` pk, `theme`, `color_mode`); each signed-in
   user reads and writes only their own row. Store `userSettings` (private, keyed by `user_id`).
@@ -303,6 +304,22 @@ device logic in `src/lib/push.js`); the server is the Edge Function `push`
   5 minutes with the secret read from that table; `verify_jwt` stays on (the job sends the publishable
   key). A `push_sends` ledger keyed by notification id makes every alert go out once; alerts more than
   20 min late are skipped. Precision: on time for times on a 5-minute mark, up to 5 min late otherwise.
+
+### Treatment (medicines)
+
+The plan of the 2026-12-27 endoscopy is code, not rows: `src/lib/treatment.js` (doses, slots, pending
+medicines, cautions, pure functions), mirrored by `supabase/functions/push/lib/treatment.ts` and
+compared day by day in `tests/unit/treatment.test.mjs`. A change of plan edits both files and the test.
+
+- **Ticks** are `checklist_done` rows with key `rx:<date>:<slot>:<med>` (no schema change; roadmap
+  progress only looks up its own keys). `done_at` is sent by the app, so an offline tick keeps its time.
+- **Hoy**: `TreatmentCard` (`src/features/health/treatment-card.js`) above the meals, only on days with
+  doses. It shows who ticked and when, refreshes every minute while visible, warns when offline (the
+  other phone's ticks may be missing), and unticks only through the undo toast or a confirm dialog.
+- **Plan**: `#/health/treatment`, linked from Hoy and, while the treatment runs, from Salud.
+- **Push**: `rx:<date>:<slot>:first|second` at the slot time and 30 min later, only the doses not
+  ticked, under the `due` switch and ledger kind. If the ticks cannot be read everything is still
+  sent, and the text asks to check first.
 
 ### Month-birthdays and birthdays
 

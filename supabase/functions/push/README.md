@@ -13,6 +13,7 @@ for anyone to paste.
 | `lib/webpush.ts` | VAPID JWT (ES256), aes128gcm encryption, push request, endpoint allowlist, response classes |
 | `lib/schedule.ts` | What is due now: meal, due-date and birthday candidates, ids, send window |
 | `lib/anniversary.ts` | Month-birthday / birthday rule, a mirror of `src/lib/anniversary.js` (same test vectors) |
+| `lib/treatment.ts` | Medication plan, a mirror of `src/lib/treatment.js` |
 | `lib/text.ts` | Notification text (es/en) |
 | `lib/http.ts`, `lib/rest.ts`, `lib/dates.ts` | Copies/adaptations of the `chat` helpers (each function is bundled on its own) |
 
@@ -81,11 +82,15 @@ Logs carry counts, subscription row ids and HTTP statuses only: never endpoints,
 - **Month-birthdays and birthdays**: on each anniversary of `pet_profile.birth_date` (every month
   until 11 months, then yearly; `lib/anniversary.ts`), 08:00 on the day: "Tyler cumple 3 meses hoy" /
   "Tyler turns 3 months today", "… 1 año / 2 años". Opens `#/today`. Phones with `birthdays_enabled`.
+- **Medicines** (`lib/treatment.ts`): per slot with a dose not ticked in `checklist_done`
+  (`item_key` `rx:<date>:<slot>:<med>`), at the slot time and 30 min later if any is still not ticked,
+  listing only those doses. Phones with `due_enabled`; ledger kind `due`; opens `#/today`. If the ticks
+  cannot be read, all doses are listed and the text says to check first.
 - Only subscriptions whose owner is still in `editors`, filtered by each row's prefs, in each row's
   language, with the pet's name from `pet_profile`.
 
 Ids: `meal:<date>:<slot>:first|second`, `due:<table>:<row id>:<due date>:before|day|time`, `bday:<date>`,
-`test:<subscription id>:<15 s window>`.
+`rx:<date>:<slot>:first|second`, `test:<subscription id>:<15 s window>`.
 
 ## Sign-out
 
