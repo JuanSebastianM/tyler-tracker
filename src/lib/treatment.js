@@ -1,4 +1,4 @@
-// Tyler's medication schedule after the endoscopy of 2026-12-27: the vet's plan as data, plus pure
+// Tyler's medication schedule after the endoscopy of 2026-12-26: the vet's plan as data, plus pure
 // functions over it. Mirrored by the push function (supabase/functions/push/lib/treatment.ts), which
 // cannot import from src; tests/unit/treatment.test.mjs compares both for every day.
 //
