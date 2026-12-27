@@ -16,7 +16,7 @@ for (const scheme of ['light', 'dark']) {
   test(`treatment ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await openApp(page, '/today', { mode: 'asEditor', now: '2026-12-27T19:00:00.000Z', fixtures: { checklist_done: [row('rx:2026-12-27:first:metronid')] } });
-    await expect(page.getByTestId('treatment-card')).toContainText('1/4');
+    await expect(page.getByTestId('treatment-card')).toContainText('1/5');
     await page.evaluate(() => document.fonts.ready);
     await shot(page, `hoy-first-day-${scheme}`, false);
     await page.getByTestId('treatment-card').screenshot({ path: resolve(dir || '.', `card-first-day-${scheme}.png`) });

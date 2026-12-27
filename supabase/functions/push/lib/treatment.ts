@@ -24,15 +24,18 @@ const MEDS: Record<string, { name: string; dose: Text; notDose?: Text }> = {
   dipirona: { name: 'Dipirona', dose: { es: '¼ de tableta', en: '¼ tablet' } },
   probiodog: { name: 'Probiodog', dose: { es: '1 sobre', en: '1 sachet' } },
   gibalance: { name: 'GI Balance', dose: { es: '1 nugget', en: '1 nugget' } },
+  antax: { name: 'Antax', dose: { es: '5 ml', en: '5 ml' } },
 };
 
 /** In time order. */
 const SLOTS = [
   { id: 'am-food', time: '07:15' },
+  { id: 'am-mid', time: '09:15' },
   { id: 'lunch', time: '12:30' },
   { id: 'first', time: '13:45' },
   { id: 'dinner', time: '19:00' },
   { id: 'pm-food', time: '19:15' },
+  { id: 'night', time: '21:15' },
 ];
 
 const PLAN: Array<{ slot: string; med: string; from: string; to: string; note?: Text }> = [
@@ -41,6 +44,7 @@ const PLAN: Array<{ slot: string; med: string; from: string; to: string; note?: 
   { slot: 'first', med: 'dipirona', from: '2026-12-27', to: '2026-12-27' },
   { slot: 'dinner', med: 'probiodog', from: '2026-12-27', to: '2026-12-27' },
   { slot: 'dinner', med: 'gibalance', from: '2026-12-27', to: '2026-12-27' },
+  { slot: 'night', med: 'antax', from: '2026-12-27', to: '2026-12-27', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
   // Every day.
   { slot: 'am-food', med: 'metronid', from: '2026-12-28', to: '2027-01-03' },
   { slot: 'am-food', med: 'dipirona', from: '2026-12-28', to: '2027-01-01' },
@@ -48,6 +52,8 @@ const PLAN: Array<{ slot: string; med: string; from: string; to: string; note?: 
   { slot: 'lunch', med: 'gibalance', from: '2026-12-28', to: '2027-01-25' },
   { slot: 'pm-food', med: 'metronid', from: '2026-12-28', to: '2027-01-02' },
   { slot: 'pm-food', med: 'dipirona', from: '2026-12-28', to: '2026-12-31' },
+  { slot: 'am-mid', med: 'antax', from: '2026-12-28', to: '2027-01-11', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
+  { slot: 'night', med: 'antax', from: '2026-12-28', to: '2027-01-10', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
 ];
 
 export const doseKey = (date: string, slot: string, med: string) => `rx:${date}:${slot}:${med}`;

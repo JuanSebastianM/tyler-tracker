@@ -11,9 +11,9 @@ const dose = (page, id) => page.getByTestId(`rx-${id}`);
 
 test('editor ticks a dose, sees who and when, and can undo it', async ({ page }) => {
   const sb = await openApp(page, '/today', { mode: 'asEditor', now: NOW });
-  await expect(card(page).locator('h3')).toHaveText([/7:15.*al terminar el desayuno.*Siguiente/, /12:30.*con el almuerzo/, /7:15.*al terminar la cena/]);
-  await expect(card(page)).toContainText('0/6');
-  await expect(card(page)).toContainText('Aciflux, Antax');
+  await expect(card(page).locator('h3')).toHaveText([/7:15.*al terminar el desayuno.*Siguiente/, /9:15.*a media mañana/, /12:30.*con el almuerzo/, /7:15.*al terminar la cena/, /9:15.*en la noche/]);
+  await expect(card(page)).toContainText('0/8');
+  await expect(card(page)).toContainText('Sin empezar: Aciflux.');
   // Directly above the meals.
   expect(await card(page).evaluate((el) => /** @type {HTMLElement} */ (el.nextElementSibling).dataset.testid)).toBe('meals-card');
   const metronid = dose(page, 'am-food-metronid');
@@ -22,7 +22,7 @@ test('editor ticks a dose, sees who and when, and can undo it', async ({ page })
   await metronid.click();
   await expect(metronid).toHaveAttribute('aria-checked', 'true');
   await expect(metronid).toContainText(new RegExp(`Marcada a las 7:20.*por ${EDITOR_NAME}`));
-  await expect(card(page)).toContainText('1/6');
+  await expect(card(page)).toContainText('1/8');
   await expect.poll(() => sb.db.checklist_done.map((r) => [r.item_key, r.done_at])).toEqual([[METRONID, NOW]]);
   await expect(toastWith(page, 'Metronid: marcada como dada')).toBeVisible();
   await page.locator('.toast').getByRole('button', { name: 'Deshacer' }).click();
@@ -61,8 +61,8 @@ test('offline: the tick is kept, and the card warns that the other phone may be 
 
 test('visitor: read-only card; first day has only its own doses', async ({ page }) => {
   const sb = await openApp(page, '/today', { now: '2026-12-27T19:00:00.000Z', fixtures: { checklist_done: [ticked('rx:2026-12-27:first:metronid', EDITOR_NAME, '2026-12-27T18:50:00.000Z')] } });
-  await expect(card(page)).toContainText('1/4');
-  await expect(card(page).getByRole('checkbox')).toHaveCount(4);
+  await expect(card(page)).toContainText('1/5');
+  await expect(card(page).getByRole('checkbox')).toHaveCount(5);
   await expect(card(page).getByRole('button')).toHaveCount(0);
   await expect(dose(page, 'first-metronid')).toHaveAttribute('aria-checked', 'true');
   await expect(dose(page, 'dinner-probiodog')).toBeVisible();
@@ -87,12 +87,13 @@ test('plan screen from Hoy and from Salud: schedule, medicines, pending and caut
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tratamiento');
   await expect(page.getByTestId('plan-first-day')).toHaveCount(0);
   const daily = page.getByTestId('plan-daily');
-  await expect(daily.locator('h3')).toHaveText([/7:15 a.*desayuno/, /12:30 p.*almuerzo/, /7:15 p.*cena/]);
-  await expect(daily.locator('section').last()).toContainText(/Metronid0,2 mlHasta el 2 .*ene.* 2027\s*Dipirona/);
+  await expect(daily.locator('h3')).toHaveText([/7:15 a.*desayuno/, /9:15 a.*media mañana/, /12:30 p.*almuerzo/, /7:15 p.*cena/, /9:15 p.*noche/]);
+  await expect(daily.locator('section').nth(3)).toContainText(/Metronid0,2 mlHasta el 2 .*ene.* 2027\s*Dipirona/);
   await expect(page.getByTestId('plan-meds')).toContainText(/Metronid0,2 ml, 2 veces al día.*Última dosis: 3 .*ene.* 2027, al terminar el desayuno/);
   await expect(page.getByTestId('plan-pending')).toContainText('Falta comprarlo');
-  await expect(page.getByTestId('plan-pending')).toContainText('Falta que el veterinario confirme si va antes o después de comer');
-  await expect(page.getByTestId('plan-cautions').locator('li')).toHaveCount(4);
+  await expect(page.getByTestId('plan-pending')).not.toContainText('Antax');
+  await expect(page.getByTestId('plan-meds')).toContainText(/Antax5 ml, 2 veces al día: a media mañana y en la noche.*Última dosis: 11 .*ene.* 2027, a media mañana/);
+  await expect(page.getByTestId('plan-cautions').locator('li')).toHaveCount(5);
   await expect(page.locator('.disclaimer')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goto('./#/health');
