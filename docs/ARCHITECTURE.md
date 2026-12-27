@@ -307,7 +307,7 @@ device logic in `src/lib/push.js`); the server is the Edge Function `push`
 
 ### Treatment (medicines)
 
-The plan of the 2026-12-27 endoscopy is code, not rows: `src/lib/treatment.js` (doses, slots, pending
+The plan after the 2026-12-26 endoscopy is code, not rows: `src/lib/treatment.js` (doses, slots, pending
 medicines, cautions, pure functions), mirrored by `supabase/functions/push/lib/treatment.ts` and
 compared day by day in `tests/unit/treatment.test.mjs`. A change of plan edits both files and the test.
 
