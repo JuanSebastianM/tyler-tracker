@@ -18,8 +18,8 @@ const brief = (date) => app.dosesOn(date).map((d) => `${d.time} ${d.slot} ${d.na
 
 test('totals, and every key is unique', () => {
   const count = (med) => all.filter((d) => d.med === med).length;
-  assert.deepEqual([count('metronid'), count('dipirona'), count('probiodog'), count('gibalance'), count('antax')], [14, 10, 10, 30, 30]);
-  assert.equal(new Set(all.map((d) => d.key)).size, 94);
+  assert.deepEqual([count('metronid'), count('dipirona'), count('probiodog'), count('gibalance'), count('antax'), count('aciflux')], [14, 10, 10, 30, 30, 30]);
+  assert.equal(new Set(all.map((d) => d.key)).size, 124);
   assert.equal(all[0].key, 'rx:2026-12-27:first:metronid');
 });
 
@@ -34,37 +34,39 @@ test('first and last day of every (slot, medicine), and nothing outside the trea
   assert.deepEqual(range('lunch', 'gibalance'), ['2026-12-28', '2027-01-25', 29]);
   assert.deepEqual(range('pm-food', 'metronid'), ['2026-12-28', '2027-01-02', 6]);
   assert.deepEqual(range('pm-food', 'dipirona'), ['2026-12-28', '2026-12-31', 4]);
+  assert.deepEqual(range('am-fast', 'aciflux'), ['2026-12-28', '2027-01-11', 15]);
+  assert.deepEqual(range('pm-fast', 'aciflux'), ['2026-12-28', '2027-01-11', 15]);
   assert.deepEqual(range('am-mid', 'antax'), ['2026-12-28', '2027-01-11', 15]);
-  assert.deepEqual(range('night', 'antax'), ['2026-12-27', '2027-01-10', 15]);
+  assert.deepEqual(range('night', 'antax'), ['2026-12-28', '2027-01-11', 15]);
   assert.deepEqual(['metronid', 'dipirona', 'probiodog', 'gibalance', 'antax'].map(app.lastDateOf), ['2027-01-03', '2027-01-01', '2027-01-05', '2027-01-25', '2027-01-11']);
   assert.deepEqual([app.FIRST_DATE, app.LAST_DATE], ['2026-12-27', '2027-01-25']);
   assert.deepEqual([app.dosesOn('2026-12-26'), app.dosesOn('2027-01-26'), app.dosesOn('2026-11-13')], [[], [], []]);
   assert.ok(app.isActive('2027-01-25') && !app.isActive('2027-01-26') && !app.isActive('2026-12-26'));
 });
 
-test('2026-12-27: the one-off slots and the first Antax, no Metronid or Dipirona in the evening', () => {
+test('2026-12-27: only the two one-off slots, no Metronid or Dipirona in the evening', () => {
   assert.deepEqual(brief('2026-12-27'), [
     '13:45 first Metronid 0,2 ml',
     '13:45 first Dipirona ¼ de tableta',
     '19:00 dinner Probiodog 1 sobre',
     '19:00 dinner GI Balance 1 nugget',
-    '21:15 night Antax 5 ml',
   ]);
   assert.deepEqual(brief('2026-12-28'), [
+    '06:30 am-fast Aciflux 1,5 ml',
     '07:15 am-food Metronid 0,2 ml',
     '07:15 am-food Dipirona ¼ de tableta',
     '09:15 am-mid Antax 5 ml',
     '12:30 lunch Probiodog 1 sobre',
     '12:30 lunch GI Balance 1 nugget',
+    '18:30 pm-fast Aciflux 1,5 ml',
     '19:15 pm-food Metronid 0,2 ml',
     '19:15 pm-food Dipirona ¼ de tableta',
     '21:15 night Antax 5 ml',
   ]);
 });
 
-test('the pending medicines are never scheduled', () => {
-  assert.deepEqual(app.PENDING_MEDS.map((m) => m.name), ['Aciflux']);
-  assert.ok(!all.some((d) => /aciflux/i.test(`${d.key} ${d.name}`)));
+test('nothing is pending: every prescribed medicine is scheduled', () => {
+  assert.deepEqual(app.PENDING_MEDS, []);
 });
 
 test('the push function mirror has the same doses every day', () => {
@@ -73,13 +75,13 @@ test('the push function mirror has the same doses every day', () => {
 
 test('slot states follow the meals: done, late after an hour, next, pending', () => {
   assert.equal(app.LATE_AFTER, LATE_AFTER_MINUTES);
-  const states = (now, done = []) => app.slotStatus('2026-12-28', now, new Set(done)).map((s) => s.state);
+  const states = (now, done = []) => app.slotStatus('2026-12-28', now, new Set(['rx:2026-12-28:am-fast:aciflux', ...done])).map((s) => s.state);
   const morning = ['rx:2026-12-28:am-food:metronid', 'rx:2026-12-28:am-food:dipirona'];
-  assert.deepEqual(states('07:00'), ['next', 'pending', 'pending', 'pending', 'pending']);
-  assert.deepEqual(states('08:15'), ['next', 'pending', 'pending', 'pending', 'pending']);
-  assert.deepEqual(states('08:16'), ['late', 'next', 'pending', 'pending', 'pending']);
-  assert.deepEqual(states('08:16', morning.slice(0, 1)), ['late', 'next', 'pending', 'pending', 'pending']); // half ticked is not done
-  assert.deepEqual(states('08:16', morning), ['done', 'next', 'pending', 'pending', 'pending']);
+  assert.deepEqual(states('07:00'), ['done', 'next', 'pending', 'pending', 'pending', 'pending', 'pending']);
+  assert.deepEqual(states('08:15'), ['done', 'next', 'pending', 'pending', 'pending', 'pending', 'pending']);
+  assert.deepEqual(states('08:16'), ['done', 'late', 'next', 'pending', 'pending', 'pending', 'pending']);
+  assert.deepEqual(states('08:16', morning.slice(0, 1)), ['done', 'late', 'next', 'pending', 'pending', 'pending', 'pending']); // half ticked is not done
+  assert.deepEqual(states('08:16', morning), ['done', 'done', 'next', 'pending', 'pending', 'pending', 'pending']);
 });
 
 test('ticked doses do not count as roadmap to-dos', () => {
@@ -92,8 +94,8 @@ test('ticked doses do not count as roadmap to-dos', () => {
 
 test('reminders: at the slot time and 30 minutes later, only for doses not ticked', () => {
   const c = medCandidates(['2026-12-28'], [], TZ);
-  assert.deepEqual(c.map((x) => x.id), ['am-food', 'am-mid', 'lunch', 'pm-food', 'night'].flatMap((s) => [`rx:2026-12-28:${s}:first`, `rx:2026-12-28:${s}:second`]));
-  assert.equal(new Date(c[0].at).toISOString(), '2026-12-28T12:15:00.000Z'); // 07:15 in Bogota
+  assert.deepEqual(c.map((x) => x.id), ['am-fast', 'am-food', 'am-mid', 'lunch', 'pm-fast', 'pm-food', 'night'].flatMap((s) => [`rx:2026-12-28:${s}:first`, `rx:2026-12-28:${s}:second`]));
+  assert.equal(new Date(c[0].at).toISOString(), '2026-12-28T11:30:00.000Z'); // 06:30 in Bogota
   assert.equal(c[1].at - c[0].at, 30 * 60_000);
   assert.equal(c[0].tag, c[1].tag);
   assert.ok(c.every((x) => x.pref === 'due' && x.path === '/today'));
@@ -102,11 +104,11 @@ test('reminders: at the slot time and 30 minutes later, only for doses not ticke
   assert.equal(half.length, 2);
   assert.ok(half.every((x) => x.text.doses.map((d) => d.med).join() === 'dipirona'));
   const both = medCandidates(['2026-12-28'], ['rx:2026-12-28:am-food:metronid', 'rx:2026-12-28:am-food:dipirona'], TZ);
-  assert.ok(both.length === 8 && !both.some((x) => x.id.includes('am-food')));
+  assert.ok(both.length === 12 && !both.some((x) => x.id.includes('am-food')));
   // A tick of another day does not count.
-  assert.equal(medCandidates(['2026-12-28'], ['rx:2026-12-29:am-food:metronid'], TZ)[0].text.doses.length, 2);
+  assert.equal(medCandidates(['2026-12-28'], ['rx:2026-12-29:am-food:metronid'], TZ).find((x) => x.id.includes('am-food'))?.text.doses.length, 2);
   assert.deepEqual(medCandidates(['2026-11-13', '2026-12-26', '2027-01-26'], [], TZ), []);
-  assert.deepEqual([...new Set(medCandidates(['2026-12-27'], [], TZ).map((x) => x.id.split(':')[2]))], ['first', 'dinner', 'night']);
+  assert.deepEqual([...new Set(medCandidates(['2026-12-27'], [], TZ).map((x) => x.id.split(':')[2]))], ['first', 'dinner']);
 });
 
 test('planTick: each reminder is due at its own ticks across a day', () => {
@@ -116,21 +118,23 @@ test('planTick: each reminder is due at its own ticks across a day', () => {
     for (const c of planTick(ms + 1500, data)) if (!sentBy.has(c.id)) sentBy.set(c.id, new Date(ms - 5 * 3600_000).toISOString().slice(11, 16));
   }
   assert.deepEqual([...sentBy], [
+    ['rx:2027-01-05:am-fast:first', '06:30'], ['rx:2027-01-05:am-fast:second', '07:00'],
     ['rx:2027-01-05:am-mid:first', '09:15'], ['rx:2027-01-05:am-mid:second', '09:45'],
     ['rx:2027-01-05:lunch:first', '12:30'], ['rx:2027-01-05:lunch:second', '13:00'],
+    ['rx:2027-01-05:pm-fast:first', '18:30'], ['rx:2027-01-05:pm-fast:second', '19:00'],
     ['rx:2027-01-05:night:first', '21:15'], ['rx:2027-01-05:night:second', '21:45'],
   ]);
 });
 
 test('reminder text: amounts, the Metronid warning, both languages, and honest when ticks are unknown', () => {
-  const [first, second] = medCandidates(['2026-12-28'], [], TZ);
+  const [first, second] = medCandidates(['2026-12-28'], [], TZ).filter((x) => x.id.includes('am-food'));
   const text = (c, l) => notificationText(c.text, l, 'Tyler');
   assert.match(text(first, 'es').title, /^Medicinas de Tyler · 7:15 a\. ?m\.$/);
   assert.equal(text(first, 'es').body, 'Metronid 0,2 ml (no 2 ml), Dipirona ¼ de tableta');
   assert.deepEqual(text(first, 'en'), { title: "Tyler's medicines · 7:15 AM", body: 'Metronid 0.2 ml (not 2 ml), Dipirona ¼ tablet' });
   assert.equal(text(second, 'es').title, 'Aún faltan medicinas de Tyler');
   assert.equal(text(second, 'en').title, 'Tyler still needs his medicines');
-  const unknown = text(medCandidates(['2026-12-28'], null, TZ)[1], 'es');
+  const unknown = text(medCandidates(['2026-12-28'], null, TZ)[3], 'es');
   assert.match(unknown.title, /^Medicinas de Tyler · /);
   assert.match(unknown.body, /^Revisa primero si ya se las dieron: Metronid 0,2 ml \(no 2 ml\)/);
 });

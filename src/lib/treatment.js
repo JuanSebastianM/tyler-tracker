@@ -8,8 +8,8 @@
 
 /**
  * @typedef {{ es: string, en: string }} Text
- * @typedef {'metronid' | 'dipirona' | 'probiodog' | 'gibalance' | 'antax'} MedId
- * @typedef {'am-food' | 'am-mid' | 'first' | 'lunch' | 'dinner' | 'pm-food' | 'night'} SlotId
+ * @typedef {'metronid' | 'dipirona' | 'probiodog' | 'gibalance' | 'aciflux' | 'antax'} MedId
+ * @typedef {'am-fast' | 'am-food' | 'am-mid' | 'first' | 'lunch' | 'pm-fast' | 'dinner' | 'pm-food' | 'night'} SlotId
  * @typedef {object} Dose
  * @property {string} key     checklist_done.item_key when given: rx:<date>:<slot>:<med>
  * @property {string} date    'YYYY-MM-DD'
@@ -28,15 +28,18 @@ export const MEDS = {
   dipirona: { name: 'Dipirona', dose: { es: '¼ de tableta', en: '¼ tablet' } },
   probiodog: { name: 'Probiodog', dose: { es: '1 sobre', en: '1 sachet' } },
   gibalance: { name: 'GI Balance', dose: { es: '1 nugget', en: '1 nugget' } },
+  aciflux: { name: 'Aciflux', dose: { es: '1,5 ml', en: '1.5 ml' } },
   antax: { name: 'Antax', dose: { es: '5 ml', en: '5 ml' } },
 };
 
 /** In time order. @type {Array<{ id: SlotId, time: string, when: Text }>} */
 export const SLOTS = [
+  { id: 'am-fast', time: '06:30', when: { es: '30 minutos antes del desayuno', en: '30 minutes before breakfast' } },
   { id: 'am-food', time: '07:15', when: { es: 'al terminar el desayuno', en: 'right after breakfast' } },
   { id: 'am-mid', time: '09:15', when: { es: 'a media mañana', en: 'mid-morning' } },
   { id: 'lunch', time: '12:30', when: { es: 'con el almuerzo', en: 'with lunch' } },
   { id: 'first', time: '13:45', when: { es: 'al terminar de comer', en: 'right after eating' } },
+  { id: 'pm-fast', time: '18:30', when: { es: '30 minutos antes de la cena', en: '30 minutes before dinner' } },
   { id: 'dinner', time: '19:00', when: { es: 'con la cena', en: 'with dinner' } },
   { id: 'pm-food', time: '19:15', when: { es: 'al terminar la cena', en: 'right after dinner' } },
   { id: 'night', time: '21:15', when: { es: 'en la noche', en: 'at night' } },
@@ -49,8 +52,9 @@ export const PLAN = [
   { slot: 'first', med: 'dipirona', from: '2026-12-27', to: '2026-12-27' },
   { slot: 'dinner', med: 'probiodog', from: '2026-12-27', to: '2026-12-27' },
   { slot: 'dinner', med: 'gibalance', from: '2026-12-27', to: '2026-12-27' },
-  { slot: 'night', med: 'antax', from: '2026-12-27', to: '2026-12-27', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
   // Every day.
+  { slot: 'am-fast', med: 'aciflux', from: '2026-12-28', to: '2027-01-11' },
+  { slot: 'pm-fast', med: 'aciflux', from: '2026-12-28', to: '2027-01-11' },
   { slot: 'am-food', med: 'metronid', from: '2026-12-28', to: '2027-01-03' },
   { slot: 'am-food', med: 'dipirona', from: '2026-12-28', to: '2027-01-01' },
   { slot: 'lunch', med: 'probiodog', from: '2026-12-28', to: '2027-01-05', note: { es: 'mezclado con la comida', en: 'mixed into his food' } },
@@ -58,21 +62,16 @@ export const PLAN = [
   { slot: 'pm-food', med: 'metronid', from: '2026-12-28', to: '2027-01-02' },
   { slot: 'pm-food', med: 'dipirona', from: '2026-12-28', to: '2026-12-31' },
   { slot: 'am-mid', med: 'antax', from: '2026-12-28', to: '2027-01-11', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
-  { slot: 'night', med: 'antax', from: '2026-12-28', to: '2027-01-10', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
+  { slot: 'night', med: 'antax', from: '2026-12-28', to: '2027-01-11', note: { es: 'separado de las otras medicinas', en: 'apart from the other medicines' } },
 ];
 
 /** Prescribed but not started: shown, never scheduled or notified. @type {Array<{ name: string, dose: Text, status: Text }>} */
-export const PENDING_MEDS = [
-  {
-    name: 'Aciflux',
-    dose: { es: '1,5 ml cada 12 horas, 30 minutos antes de comer, 15 días', en: '1.5 ml every 12 hours, 30 minutes before eating, 15 days' },
-    status: { es: 'Falta comprarlo', en: 'Not bought yet' },
-  },
-];
+export const PENDING_MEDS = [];
 
 /** @type {Text[]} */
 export const CAUTIONS = [
   { es: 'Metronid: son 0,2 ml, no 2 ml. Usa una jeringa de 1 ml.', en: "Metronid: it's 0.2 ml, not 2 ml. Use a 1 ml syringe." },
+  { es: 'Aciflux: agita el frasco y dáselo con el estómago vacío.', en: 'Aciflux: shake the bottle and give it on an empty stomach.' },
   { es: 'Antax: agita el frasco y dáselo 2 horas aparte de las otras medicinas, porque puede reducir su absorción.', en: 'Antax: shake the bottle and give it 2 hours apart from the other medicines, because it can reduce their absorption.' },
   { es: 'No repitas ni dupliques una dosis si la vomita o se olvida; pregúntale al veterinario.', en: "Don't repeat or double a dose if he vomits it or you forget it; ask the vet." },
   { es: 'No le des ibuprofeno, acetaminofén ni diclofenaco.', en: "Don't give him ibuprofen, acetaminophen (paracetamol) or diclofenac." },

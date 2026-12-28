@@ -99,7 +99,7 @@ function DosesCard({ today, now, tz }) {
         <ul class="rx-list">${s.doses.map(doseRow)}</ul>
       </section>`;
     })}
-    <p class="rx-pending">${t('health.treatment.pendingLine', { meds: PENDING_MEDS.map((m) => m.name).join(', ') })}</p>
+    ${PENDING_MEDS.length ? html`<p class="rx-pending">${t('health.treatment.pendingLine', { meds: PENDING_MEDS.map((m) => m.name).join(', ') })}</p>` : null}
     <a class="card-link rx-link" href=${href('/health/treatment')}>${t('health.treatment.seePlan')}</a>
     <${ConfirmDialog} open=${!!untick} danger
       title=${t('health.treatment.untickTitle', { med: untick?.name || '' })}

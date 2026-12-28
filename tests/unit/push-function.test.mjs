@@ -716,7 +716,7 @@ async function medsBackend(options) {
 
 test('handler: medicines go out at the slot and 30 min later until every dose is ticked, to phones with due alerts', async () => {
   const b = await medsBackend();
-  b.db.checklist_done.push({ item_key: 'new-home.crate-setup' }, { item_key: 'rx:2026-12-28:am-food:metronid' });
+  b.db.checklist_done.push({ item_key: 'new-home.crate-setup' }, { item_key: 'rx:2026-12-28:am-fast:aciflux' }, { item_key: 'rx:2026-12-28:am-food:metronid' });
   await b.tick('2026-12-28T12:15:01Z'); // 07:15
   await b.tick('2026-12-28T12:20:01Z');
   await b.tick('2026-12-28T12:45:01Z'); // 07:45, Dipirona still not ticked
@@ -733,7 +733,7 @@ test('handler: when the ticks cannot be read, meals, due dates and medicines sti
   const b = await medsBackend({ failTables: ['checklist_done'] });
   b.db.reminders.push({ id: 'r1', title: 'Control', due_on: '2026-12-28', due_time: '07:15', done_at: null });
   const r = await b.tick('2026-12-28T12:15:01Z');
-  assert.deepEqual(b.db.push_sends.map((s) => s.id).sort(), ['due:reminders:r1:2026-12-28:time', 'meal:2026-12-28:1:first', 'rx:2026-12-28:am-food:first']);
+  assert.deepEqual(b.db.push_sends.map((s) => s.id).sort(), ['due:reminders:r1:2026-12-28:time', 'meal:2026-12-28:1:first', 'rx:2026-12-28:am-fast:second', 'rx:2026-12-28:am-food:first']);
   assert.equal(r.failed, 0);
   assert.ok(b.logs.some((l) => l.msg === 'medicine ticks not read' && l.error === '500 XX000'));
 });

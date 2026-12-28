@@ -52,7 +52,8 @@ export function TreatmentScreen() {
         })}
       </ul>
     </${Card}>
-    <${Card} title=${t('health.treatment.pendingTitle')} class="rx" data-testid="plan-pending">
+    ${PENDING_MEDS.length
+      ? html`<${Card} title=${t('health.treatment.pendingTitle')} class="rx" data-testid="plan-pending">
       <ul class="rx-list">
         ${PENDING_MEDS.map((m) => html`<li key=${m.name} class="rx-line">
           <span class="rx-name">${m.name}</span>
@@ -60,7 +61,8 @@ export function TreatmentScreen() {
           <span class="rx-status"><${Badge} tone="warn" icon="clock">${pick(m.status)}</${Badge}></span>
         </li>`)}
       </ul>
-    </${Card}>
+    </${Card}>`
+      : null}
     <${Card} title=${t('health.treatment.cautionsTitle')} class="rx" data-testid="plan-cautions">
       <ul class="rx-cautions">
         ${CAUTIONS.map((c) => html`<li key=${c.es}><${Icon} name="alert" size=${20} /><span>${pick(c)}</span></li>`)}
