@@ -212,6 +212,7 @@ The source of truth is `supabase/migrations/*.sql`, applied in order:
 | `0007_push.sql` | `push_subscriptions` (one row per phone that opted in, own row only), `push_config` and `push_sends` (service role only), `pg_cron` + `pg_net` and the 5-minute scheduler job |
 | `0008_birthdays.sql` | `push_subscriptions.birthdays_enabled` (the month-birthday switch, on by default) and the `birthday` kind in the `push_sends` ledger |
 | `0009_meal_increase.sql` | Data only: Tyler's food goes from 160 to 225 g a day by date. Two one-shot `pg_cron` jobs (`meal-step-200g`, `meal-step-225g`) change the grams in `settings.meal_slots` on 2026-12-29 and 2027-01-01, only if nobody edited them in between, and then remove themselves |
+| `0010_meal_restart.sql` | Data only: after the gastrointestinal diet, back to dry food at 165 g a day (55 g x 3) from the 2026-12-29 dinner and 180 g on 2026-12-31. Replaces the rest of the 0009 plan |
 
 Tables by purpose:
 
